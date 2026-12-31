@@ -72,6 +72,8 @@ class FakeCodexClient:
                     {"id": "internal-hidden", "model": "internal-hidden", "hidden": True},
                 ]
             }
+        if method == "config/read":
+            return {"config": {"model_provider": "custom"}}
         if method == "thread/start":
             return {"thread": {"id": "thr_new_123"}}
         if method == "thread/resume":
@@ -322,3 +324,79 @@ async def test_codex_sdk_streaming_resume_compact_and_fork(client, monkeypatch):
     assert fork_res.status_code == 201
     forked = fork_res.json()
     assert forked["codex_thread_id"] == "thr_new_123_fork"
+
+
+async def test_codex_custom_provider_cli_args_and_thread_start(client, monkeypatch):
+    monkeypatch.setattr(codex_sdk_service, "resolve_codex_binary", lambda: "C:\\fake\\codex.exe")
+    monkeypatch.setenv("TEST_DS_CODEX_KEY", "sk-ds-test-9999")
+
+    custom_prov = {
+        "name": "DeepSeek",
+        "provider_type": "codex_sdk",
+        "base_url": "https://api.deepseek.com/v1/",
+        "api_key": "env:TEST_DS_CODEX_KEY",
+    }
+    args, env, provider_id = codex_sdk_service.build_codex_cli_args(custom_prov)
+    assert provider_id == "custom"
+    assert 'model_provider="custom"' in args
+    assert "disable_response_storage=true" in args
+    assert 'model_providers.custom.name="DeepSeek"' in args
+    assert 'model_providers.custom.base_url="https://api.deepseek.com/v1"' in args
+    assert 'model_providers.custom.wire_api="responses"' in args
+    assert "model_providers.custom.requires_openai_auth=false" in args
+    assert 'model_providers.custom.env_key="CODEX_CUSTOM_API_KEY"' in args
+    assert env["CODEX_CUSTOM_API_KEY"] == "sk-ds-test-9999"
+
+    # test_codex_connection checks custom config/read
+    monkeypatch.setattr(codex_sdk_service, "create_codex_client", lambda _p=None: FakeCodexClient())
+    test_res = await codex_sdk_service.test_codex_connection(custom_prov, "deepseek-flash")
+    assert test_res["ok"] is True
+
+    # Create provider + session and verify modelProvider="custom" sent on thread/start & thread/resume
+    prov = (
+        await client.post(
+            "/api/providers",
+            json={
+                "name": "DeepSeek",
+                "provider_type": "codex_sdk",
+                "base_url": "https://api.deepseek.com/v1",
+                "api_key": "env:TEST_DS_CODEX_KEY",
+                "models": ["deepseek-flash"],
+                "supports_tools": True,
+                "is_enabled": True,
+            },
+        )
+    ).json()
+    sess = (
+        await client.post(
+            "/api/sessions",
+            json={"provider_id": prov["id"], "model": "deepseek-flash"},
+        )
+    ).json()
+    sid = sess["id"]
+
+    t1 = FakeCodexClient(
+        script=[
+            {"_kind": "notification", "method": "item/agentMessage/delta", "params": {"delta": "OK"}},
+            {"_kind": "notification", "method": "turn/completed", "params": {"turn": {"id": "t1", "status": "completed"}}},
+        ]
+    )
+    monkeypatch.setattr(codex_sdk_service, "create_codex_client", lambda _p=None: t1)
+    async with client.stream("POST", f"/api/sessions/{sid}/chat", json={"content": "hi"}) as resp:
+        assert resp.status_code == 200
+        await resp.aread()
+    start_call = next(p for m, p in t1.requests if m == "thread/start")
+    assert start_call["modelProvider"] == "custom"
+
+    t2 = FakeCodexClient(
+        script=[
+            {"_kind": "notification", "method": "item/agentMessage/delta", "params": {"delta": "YES"}},
+            {"_kind": "notification", "method": "turn/completed", "params": {"turn": {"id": "t2", "status": "completed"}}},
+        ]
+    )
+    monkeypatch.setattr(codex_sdk_service, "create_codex_client", lambda _p=None: t2)
+    async with client.stream("POST", f"/api/sessions/{sid}/chat", json={"content": "again"}) as resp:
+        assert resp.status_code == 200
+        await resp.aread()
+    resume_call = next(p for m, p in t2.requests if m == "thread/resume")
+    assert resume_call["modelProvider"] == "custom"

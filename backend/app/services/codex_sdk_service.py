@@ -117,6 +117,37 @@ def map_approval_and_sandbox(approval_mode: str | None) -> tuple[str, str]:
     return ("on-request", "workspace-write")
 
 
+def build_codex_cli_args(
+    provider: dict[str, Any] | None = None,
+) -> tuple[list[str], dict[str, str], str | None]:
+    """Build runtime `-c` overrides, env dict, and modelProvider ID for custom endpoints (e.g. DeepSeek)."""
+    base_url = ((provider or {}).get("base_url") or "").strip().rstrip("/")
+    if not base_url:
+        return [], build_codex_env(provider), None
+
+    from app.services.llm_router import resolve_api_key
+
+    env = dict(os.environ)
+    raw_key = ((provider or {}).get("api_key") or "").strip()
+    if raw_key:
+        resolved = resolve_api_key(raw_key)
+        if resolved:
+            env["CODEX_CUSTOM_API_KEY"] = resolved
+            env["OPENAI_API_KEY"] = resolved
+
+    prov_name = ((provider or {}).get("name") or "custom").strip() or "custom"
+    extra_args = [
+        "-c", 'model_provider="custom"',
+        "-c", "disable_response_storage=true",
+        "-c", f"model_providers.custom.name={json.dumps(prov_name)}",
+        "-c", f"model_providers.custom.base_url={json.dumps(base_url)}",
+        "-c", 'model_providers.custom.wire_api="responses"',
+        "-c", "model_providers.custom.requires_openai_auth=false",
+        "-c", 'model_providers.custom.env_key="CODEX_CUSTOM_API_KEY"',
+    ]
+    return extra_args, env, "custom"
+
+
 class CodexAppServerClient:
     """Async JSON-RPC 2.0 client over `codex app-server --listen stdio://`."""
 
@@ -124,9 +155,11 @@ class CodexAppServerClient:
         self,
         binary_path: str | None = None,
         env_overrides: dict[str, str] | None = None,
+        extra_args: list[str] | None = None,
     ) -> None:
         self.binary_path = binary_path or resolve_codex_binary()
         self.env_overrides = env_overrides
+        self.extra_args = list(extra_args or [])
         self.process: asyncio.subprocess.Process | None = None
         self.events: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self._pending: dict[int, asyncio.Future[Any]] = {}
@@ -150,6 +183,7 @@ class CodexAppServerClient:
             "app-server",
             "--listen",
             "stdio://",
+            *self.extra_args,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -302,8 +336,12 @@ class CodexAppServerClient:
 def create_codex_client(provider: dict[str, Any] | None = None) -> CodexAppServerClient:
     """Factory function for CodexAppServerClient (monkeypatchable in tests)."""
     binary = resolve_codex_binary()
-    env = build_codex_env(provider)
-    return CodexAppServerClient(binary_path=binary, env_overrides=env)
+    extra_args, env, _ = build_codex_cli_args(provider)
+    return CodexAppServerClient(
+        binary_path=binary,
+        env_overrides=env,
+        extra_args=extra_args,
+    )
 
 
 def _extract_models(model_list_result: Any) -> list[str]:
@@ -383,7 +421,23 @@ async def get_codex_status(provider: dict[str, Any] | None = None) -> dict[str, 
 
 
 async def list_codex_models(provider: dict[str, Any] | None = None) -> list[str]:
-    """Return available non-hidden model IDs advertised by Codex app-server."""
+    """Return available models from a custom Responses endpoint or Codex app-server."""
+    base_url = ((provider or {}).get("base_url") or "").strip().rstrip("/")
+    if base_url:
+        import httpx
+        from app.services.llm_router import resolve_api_key
+
+        api_key = resolve_api_key((provider or {}).get("api_key"))
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            url = f"{base_url}/models" if not base_url.endswith("/models") else base_url
+            res = await client.get(url, headers=headers)
+            if res.status_code == 404 and not base_url.endswith("/v1") and not base_url.endswith("/models"):
+                res = await client.get(f"{base_url}/v1/models", headers=headers)
+            res.raise_for_status()
+            data = res.json()
+            return sorted({str(m["id"]) for m in data.get("data", []) if isinstance(m, dict) and m.get("id")})
+
     async with create_codex_client(provider) as client:
         await client.initialize()
         model_res = await client.request("model/list", {}, timeout=15.0)
@@ -391,8 +445,52 @@ async def list_codex_models(provider: dict[str, Any] | None = None) -> list[str]
 
 
 async def test_codex_connection(provider: dict[str, Any], model: str) -> dict[str, Any]:
-    """Test Codex SDK availability and authentication, measuring latency in ms."""
+    """Test Codex SDK availability and authentication (native login or custom provider)."""
     start = time.perf_counter()
+    base_url = (provider.get("base_url") or "").strip()
+    if base_url:
+        binary = resolve_codex_binary()
+        if not binary:
+            return {
+                "ok": False,
+                "latency_ms": max(1, int((time.perf_counter() - start) * 1000)),
+                "model": model,
+                "error": "Codex CLI binary not found",
+            }
+        raw_key = (provider.get("api_key") or "").strip()
+        if not raw_key:
+            return {
+                "ok": False,
+                "latency_ms": max(1, int((time.perf_counter() - start) * 1000)),
+                "model": model,
+                "error": "API Key is required for custom Codex SDK base_url",
+            }
+        try:
+            async with create_codex_client(provider) as client:
+                await client.initialize()
+                cfg_res = await client.request("config/read", {}, timeout=15.0)
+                cfg = (cfg_res or {}).get("config") if isinstance(cfg_res, dict) else {}
+                if isinstance(cfg, dict) and cfg.get("model_provider") != "custom":
+                    return {
+                        "ok": False,
+                        "latency_ms": max(1, int((time.perf_counter() - start) * 1000)),
+                        "model": model,
+                        "error": "Failed to load custom model_provider into codex app-server",
+                    }
+            return {
+                "ok": True,
+                "latency_ms": max(1, int((time.perf_counter() - start) * 1000)),
+                "model": model,
+                "error": None,
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "latency_ms": max(1, int((time.perf_counter() - start) * 1000)),
+                "model": model,
+                "error": str(exc),
+            }
+
     status = await get_codex_status(provider)
     latency_ms = max(1, int((time.perf_counter() - start) * 1000))
 
@@ -425,9 +523,13 @@ async def compact_codex_thread(thread_id: str, provider: dict[str, Any] | None =
     """Trigger native Codex thread compaction (`thread/compact/start`)."""
     if not thread_id:
         return False
+    custom_provider_id = "custom" if (provider and (provider.get("base_url") or "").strip()) else None
+    resume_params: dict[str, Any] = {"threadId": thread_id}
+    if custom_provider_id:
+        resume_params["modelProvider"] = custom_provider_id
     async with create_codex_client(provider) as client:
         await client.initialize()
-        await client.request("thread/resume", {"threadId": thread_id}, timeout=20.0)
+        await client.request("thread/resume", resume_params, timeout=20.0)
         await client.request("thread/compact/start", {"threadId": thread_id}, timeout=20.0)
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline:
@@ -451,7 +553,10 @@ async def fork_codex_thread(
     """Fork an existing Codex thread and return the new thread ID."""
     if not thread_id:
         return None
+    custom_provider_id = "custom" if (provider and (provider.get("base_url") or "").strip()) else None
     params: dict[str, Any] = {"threadId": thread_id}
+    if custom_provider_id:
+        params["modelProvider"] = custom_provider_id
     if cwd and Path(cwd).exists():
         params["cwd"] = cwd
     async with create_codex_client(provider) as client:
@@ -724,20 +829,20 @@ async def stream_codex_turn(
         await client.start()
         await client.initialize()
 
+        custom_provider_id = "custom" if (provider.get("base_url") or "").strip() else None
         resumed = False
         if existing_thread_id and not is_temp and not reset_thread:
             try:
-                res = await client.request(
-                    "thread/resume",
-                    {
-                        "threadId": existing_thread_id,
-                        "cwd": cwd,
-                        "model": model,
-                        "approvalPolicy": approval_policy,
-                        "sandbox": sandbox,
-                    },
-                    timeout=30.0,
-                )
+                resume_params: dict[str, Any] = {
+                    "threadId": existing_thread_id,
+                    "cwd": cwd,
+                    "model": model,
+                    "approvalPolicy": approval_policy,
+                    "sandbox": sandbox,
+                }
+                if custom_provider_id:
+                    resume_params["modelProvider"] = custom_provider_id
+                res = await client.request("thread/resume", resume_params, timeout=30.0)
                 thread = (res or {}).get("thread") if isinstance(res, dict) else None
                 if isinstance(thread, dict) and thread.get("id"):
                     thread_id = str(thread["id"])
@@ -753,6 +858,8 @@ async def stream_codex_turn(
                 "sandbox": sandbox,
                 "ephemeral": is_temp,
             }
+            if custom_provider_id:
+                start_params["modelProvider"] = custom_provider_id
             if dev_instructions:
                 start_params["developerInstructions"] = dev_instructions
             res = await client.request("thread/start", start_params, timeout=30.0)

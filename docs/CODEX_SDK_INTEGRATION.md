@@ -12,7 +12,22 @@
 
 本机已安装的 `@openai/codex-sdk` 与 `codex app-server` 共用同一套 v2 JSON-RPC 2.0 协议。Python 后端直接通过 stdio JSONL 与本机 `codex.exe` 通信，无需额外部署 Node 中间服务。
 
-## 2. 数据模型变更
+## 2. 两种运行模式
+
+1. **本机默认账号模式**（`base_url` 留空）：直接使用本机 `codex login` 认证与 `~/.codex/config.toml`。
+2. **自定义 `model_provider` 模式**（配置 `base_url` + `api_key`，如 DeepSeek `https://api.deepseek.com/v1`）：
+   - 拉起 `codex app-server --listen stdio://` 时，通过运行时 `-c` 参数注入临时 `model_providers.custom`：
+     - `-c model_provider="custom"`
+     - `-c disable_response_storage=true`
+     - `-c model_providers.custom.name="<name>"`
+     - `-c model_providers.custom.base_url="<base_url>"`
+     - `-c model_providers.custom.wire_api="responses"`
+     - `-c model_providers.custom.requires_openai_auth=false`
+     - `-c model_providers.custom.env_key="CODEX_CUSTOM_API_KEY"`
+   - 解析后的 API Key 通过子进程环境变量 `CODEX_CUSTOM_API_KEY` 传入，**不修改**用户本机的 `~/.codex/config.toml`。
+   - `thread/start`、`thread/resume`、`thread/fork` 均自动携带 `modelProvider: "custom"`。
+
+## 3. 数据模型变更
 
 - `ProviderType` 枚举新增 `"codex_sdk"`。
 - `sessions` 表新增列：`codex_thread_id TEXT`（向后兼容 `ALTER TABLE` 迁移），用于持久化关联的 Codex Thread ID。

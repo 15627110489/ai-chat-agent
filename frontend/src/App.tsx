@@ -727,9 +727,10 @@ export const App: React.FC = () => {
     () => providers.find((p) => p.provider_type === 'codex_sdk' && p.is_enabled) || null,
     [providers]
   );
-  const isUsingCodexSdk = Boolean(
-    codexSdkProvider && activeSession?.provider_id === codexSdkProvider.id
-  );
+  const isUsingCodexSdk = useMemo(() => {
+    const activeProv = providers.find((p) => p.id === activeSession?.provider_id);
+    return activeProv?.provider_type === 'codex_sdk';
+  }, [providers, activeSession?.provider_id]);
   const handleEnableCodexSdk = async () => {
     setError(null);
     try {

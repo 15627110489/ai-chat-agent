@@ -45,6 +45,14 @@ const VENDOR_TEMPLATES: VendorTemplate[] = [
     models: [],
   },
   {
+    label: 'DeepSeek (Codex SDK)',
+    name: 'DeepSeek (Codex SDK)',
+    provider_type: 'codex_sdk',
+    base_url: 'https://api.deepseek.com/v1',
+    api_key_hint: 'env:DEEPSEEK_API_KEY',
+    models: ['deepseek-v4-pro', 'deepseek-flash', 'deepseek-chat', 'deepseek-reasoner'],
+  },
+  {
     label: 'OpenAI',
     name: 'OpenAI',
     provider_type: 'openai',
@@ -397,7 +405,7 @@ export const ProviderModal: React.FC<ProviderModalProps> = ({
                     )}
                   </div>
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    直连官方 codex app-server v2 运行时（原生沙箱 / apply_patch / HITL 审批）。已登录时 Base URL 与 API Key 可留空。
+                    直连官方 codex app-server v2 运行时（原生沙箱 / apply_patch / HITL 审批）。Base URL 留空走本机 codex login；填写 DeepSeek 等 Responses API 地址与 Key 即可用该模型驱动 Codex SDK。
                   </p>
                 </div>
                 {codexStatus?.available && (
