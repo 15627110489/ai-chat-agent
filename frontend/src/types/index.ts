@@ -220,11 +220,24 @@ export interface ProjectContextInfo {
   skills: { name: string; description: string; relative_path: string }[];
 }
 
+export interface ReviewFile {
+  path: string;
+  status: string;
+  staged: boolean;
+  additions?: number;
+  deletions?: number;
+  binary?: boolean;
+}
+
 export interface ProjectGitSummary {
+  scopes?: Record<'staged' | 'unstaged', { files: ReviewFile[]; diff: string; truncated: boolean }>;
   is_git_repo: boolean;
   branch?: string;
-  files?: { path: string; status: string; staged: boolean }[];
+  remote_url?: string;
+  files?: ReviewFile[];
   total_changes?: number;
+  total_additions?: number;
+  total_deletions?: number;
   diff?: string;
   recent_commits?: string[];
   error?: string;

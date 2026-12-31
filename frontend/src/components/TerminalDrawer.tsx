@@ -146,7 +146,7 @@ export const TerminalDrawer: React.FC<TerminalDrawerProps> = ({
     return () => {
       Object.values(wsMapRef.current).forEach((ws) => {
         try {
-          ws.send(JSON.stringify({ type: 'close' }));
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'close' }));
           ws.close();
         } catch {
           // ignore

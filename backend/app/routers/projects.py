@@ -240,6 +240,31 @@ async def save_project_file(project_id: str, payload: SaveFileRequest) -> dict[s
     }
 
 
+@router.get("/{project_id}/raw")
+async def get_project_file_raw(project_id: str, path: str = Query(..., min_length=1)):
+    """Stream raw workspace file (video/image/audio/pdf) safely with MIME detection."""
+    import mimetypes
+    from fastapi.responses import FileResponse
+
+    _, ws_path = await _get_project_workspace(project_id)
+    if not ws_path or not Path(ws_path).is_dir():
+        raise HTTPException(status_code=400, detail="Project workspace_path is not configured")
+    root = Path(ws_path).resolve()
+    if "\x00" in path:
+        raise HTTPException(status_code=400, detail="Invalid path")
+    target = (root / path).resolve()
+    try:
+        rel = target.relative_to(root)
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail="Path escapes workspace root") from exc
+    if ".git" in rel.parts:
+        raise HTTPException(status_code=403, detail="Refusing to access .git internal files")
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    mime, _ = mimetypes.guess_type(str(target))
+    return FileResponse(target, media_type=mime or "application/octet-stream")
+
+
 @router.get("/{project_id}/tree")
 async def get_project_file_tree(
     project_id: str,
@@ -282,12 +307,15 @@ async def get_project_file_tree(
 
 
 @router.get("/{project_id}/git/diff")
-async def get_project_file_diff(project_id: str, path: str = Query(..., min_length=1)) -> dict[str, Any]:
+async def get_project_file_diff(
+    project_id: str, path: str = Query(..., min_length=1),
+    scope: str | None = Query(None, pattern="^(staged|unstaged)$"),
+) -> dict[str, Any]:
     """Return unified diff for a specific file in the bound workspace."""
     _, ws_path = await _get_project_workspace(project_id)
     if not ws_path or not Path(ws_path).is_dir():
         raise HTTPException(status_code=400, detail="Project workspace_path is not configured")
-    return await get_file_git_diff(ws_path, path)
+    return await get_file_git_diff(ws_path, path, scope)
 
 
 @router.post("/{project_id}/git/action")

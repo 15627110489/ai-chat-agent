@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api/client';
+import { useProjectGit } from './store/useProjectGit';
 import { useAppStore } from './store/useAppStore';
 import type {
   Attachment,
@@ -89,6 +90,9 @@ export const App: React.FC = () => {
     activePresetId,
     activeModal,
     rightRailOpen,
+    productMode,
+    activeRightTabId,
+    rightTabs,
     summaryCardOpen,
     enabledTools,
     isTemporaryChat,
@@ -115,6 +119,8 @@ export const App: React.FC = () => {
 
   const [activeProjectViewId, setActiveProjectViewId] = useState<string | null>(null);
   const [quickProjectOpen, setQuickProjectOpen] = useState(false);
+  const [bindNewProject, setBindNewProject] = useState(false);
+  const [binding, setBinding] = useState(false);
   const [quickProjectName, setQuickProjectName] = useState('');
   const [quickProjectPath, setQuickProjectPath] = useState('');
   const [terminalOpen, setTerminalOpen] = useState(false);
@@ -625,6 +631,26 @@ export const App: React.FC = () => {
     );
   };
 
+  const bindProject = async (projectId: string | null) => {
+    if (!activeSession || activeSession.messages.length || isStreaming || binding || isTemporaryChat) return;
+    setBinding(true);
+    try {
+      await api.updateSession(activeSession.id, { project_id: projectId });
+      const now = useAppStore.getState().activeSession;
+      if (now?.id === activeSession.id) {
+        clearRightTabs();
+        setTerminalOpen(false);
+        setActiveSession({ ...now, project_id: projectId });
+        setError(null);
+      }
+      await refreshSessions();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '切换项目失败');
+    } finally {
+      setBinding(false);
+    }
+  };
+
   const handleQuickCreateProjectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = quickProjectName.trim();
@@ -639,7 +665,8 @@ export const App: React.FC = () => {
     setQuickProjectPath('');
     setQuickProjectOpen(false);
     await refreshProjects();
-    setActiveProjectViewId(created.id);
+    if (bindNewProject) await bindProject(created.id);
+    else setActiveProjectViewId(created.id);
   };
 
   const handleEditResend = (message: Message, newContent: string) => {
@@ -685,13 +712,21 @@ export const App: React.FC = () => {
   };
 
   const activeProjectObj = projects.find((p) => p.id === activeProjectViewId) || null;
+  const effectiveProjectId = activeSession?.project_id || null;
+  const workspace = projects.find(p => p.id === effectiveProjectId)?.workspace_path;
+  const tabKind = rightTabs.find(t => t.id === activeRightTabId)?.kind;
+  const watch = rightRailOpen && (tabKind === 'changes' || tabKind === 'files' || tabKind === 'output');
+  const git = useProjectGit(workspace && !activeProjectObj && !libraryViewOpen && (productMode === 'codex' || watch)
+    ? effectiveProjectId : null, watch);
+  const effectiveProjectName =
+    projects.find((p) => p.id === effectiveProjectId)?.name || null;
   const activeProjectSessions = useMemo(
     () => (activeProjectViewId ? sessions.filter((s) => s.project_id === activeProjectViewId) : []),
     [sessions, activeProjectViewId]
   );
 
   return (
-    <div className="h-screen w-screen flex overflow-hidden bg-[var(--bg-main)] text-[var(--text-primary)]">
+    <div data-mode={productMode} className="h-screen w-screen flex overflow-hidden bg-[var(--bg-main)] text-[var(--text-primary)]">
       <Sidebar
         activeProjectViewId={activeProjectViewId}
         libraryViewOpen={libraryViewOpen}
@@ -705,7 +740,7 @@ export const App: React.FC = () => {
           setLibraryViewOpen(false);
           setActiveProjectViewId(pid);
         }}
-        onQuickCreateProject={() => setQuickProjectOpen(true)}
+        onQuickCreateProject={() => { setBindNewProject(false); setQuickProjectOpen(true); }}
         onSelectSession={handleSelectSession}
         onCreateSession={handleCreateSession}
         onUsePreset={handleUsePreset}
@@ -750,6 +785,10 @@ export const App: React.FC = () => {
             />
           ) : (
             <ChatView
+              git={git.gitInfo}
+              onChooseProject={bindProject}
+              onCreateProject={() => { setBindNewProject(true); setQuickProjectOpen(true); }}
+              binding={binding}
               visibleMessages={visibleMessages}
               branchInfoMap={branchMap}
               streamingMessage={streamingMessage}
@@ -778,20 +817,22 @@ export const App: React.FC = () => {
                 summaryCardOpen && !activeProjectObj && !libraryViewOpen ? (
                   <ChatSummaryCard
                     messages={visibleMessages}
-                    projectId={activeSession?.project_id || null}
-                    projectName={
-                      projects.find((p) => p.id === activeSession?.project_id)?.name || null
-                    }
+                    projectId={effectiveProjectId}
+                    projectName={effectiveProjectName}
                     onOpenCanvas={setCanvasArtifact}
                     onOpenAllSources={(s) => openSourcesTab(s)}
                   />
                 ) : null
               }
               rightPanel={
-                rightRailOpen ? (
+                rightRailOpen ? (addComment) => (
                   <RightRail
+                    onComment={addComment}
+                    key={effectiveProjectId}
+                    git={git}
                     messages={visibleMessages}
-                    projectId={activeSession?.project_id || null}
+                    projectId={effectiveProjectId}
+                    projectName={effectiveProjectName}
                     onOpenCanvas={setCanvasArtifact}
                     onOpenAllSources={(s) => openSourcesTab(s)}
                     onAskAI={handleCanvasAskAI}
@@ -802,13 +843,14 @@ export const App: React.FC = () => {
                       handleSendMessage(`${comment}${ctx}`, []);
                     }}
                   />
-                ) : null
+                ) : undefined
               }
             />
           )}
         </div>
 
         <TerminalDrawer
+          key={activeProjectObj?.id || activeSession?.project_id || 'unbound'}
           isOpen={terminalOpen}
           projectId={activeProjectObj?.id || activeSession?.project_id || null}
           onClose={() => setTerminalOpen(false)}

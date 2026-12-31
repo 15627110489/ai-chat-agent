@@ -93,9 +93,9 @@ export const api = {
     }),
   getProjectTree: (id: string) =>
     requestJson<{ workspace_path: string; tree: FileTreeNode[] }>(`/api/projects/${id}/tree`),
-  getProjectFileDiff: (id: string, path: string) =>
+  getProjectFileDiff: (id: string, path: string, scope: 'unstaged' | 'staged') =>
     requestJson<{ path: string; diff: string }>(
-      `/api/projects/${id}/git/diff?path=${encodeURIComponent(path)}`
+      `/api/projects/${id}/git/diff?path=${encodeURIComponent(path)}&scope=${scope}`
     ),
   runProjectGitAction: (
     id: string,

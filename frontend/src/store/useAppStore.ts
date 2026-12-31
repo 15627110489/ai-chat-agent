@@ -128,7 +128,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   sidebarOpen: true,
   rightRailOpen: false,
-  summaryCardOpen: true,
+  summaryCardOpen: false,
   showArchived: false,
   activeProjectFilter: null,
   theme: (localStorage.getItem('ai_chat_theme') as 'dark' | 'light') || 'light',
@@ -321,11 +321,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     const nextActive = nextActiveId ? nextTabs.find((t) => t.id === nextActiveId) : undefined;
     set({
       rightTabs: nextTabs,
+      rightRailOpen: nextTabs.length > 0,
       activeRightTabId: nextActiveId,
       canvasArtifact: nextActive && nextActive.kind === 'output' ? nextActive.artifact : null,
     });
   },
-  clearRightTabs: () => set({ rightTabs: [], activeRightTabId: null, canvasArtifact: null }),
+  clearRightTabs: () => set({ rightTabs: [], rightRailOpen: false, activeRightTabId: null, canvasArtifact: null }),
   toggleTool: (toolKey) =>
     set((s) => ({
       enabledTools: s.enabledTools.includes(toolKey)

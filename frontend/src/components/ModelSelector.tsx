@@ -3,6 +3,7 @@ import { Check, ChevronDown, Plus, Settings2, Sparkles } from 'lucide-react';
 import type { Provider } from '../types';
 
 interface ModelSelectorProps {
+  compact?: boolean;
   providers: Provider[];
   providerId: string | null;
   model: string | null;
@@ -20,6 +21,7 @@ function getModelBadges(model: string, supportsTools: boolean): string[] {
 }
 
 export const ModelSelector: React.FC<ModelSelectorProps> = ({
+  compact = false,
   providers,
   providerId,
   model,
@@ -37,7 +39,12 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', close);
+    };
   }, [open]);
 
   const enabledProviders = providers.filter((p) => p.is_enabled && p.models.length > 0);
@@ -47,10 +54,12 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
     <div className="relative" ref={menuRef}>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        title="选择模型"
+        onClick={() => enabledProviders.length ? setOpen(v => !v) : onOpenProviders()}
         className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-[var(--bg-surface)] transition text-[15px] font-semibold"
       >
-        {model ? (
+        {compact ? <span className="truncate">{model || (enabledProviders.length ? '选择模型' : '配置模型')}</span> : model ? (
           <>
             <span className="max-w-[240px] truncate">{model}</span>
             {currentProvider && (
@@ -75,7 +84,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full mt-2 w-80 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-strong)] shadow-2xl py-2 z-40 overflow-hidden">
+        <div className={`absolute ${compact ? "model-options bottom-full right-0 mb-2" : "left-0 top-full mt-2"} w-80 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-strong)] shadow-2xl py-2 z-40 overflow-y-auto`}>
           {enabledProviders.length === 0 ? (
             <div className="px-4 py-5 text-center space-y-3">
               <div className="w-9 h-9 mx-auto rounded-full bg-[var(--bg-surface)] flex items-center justify-center">

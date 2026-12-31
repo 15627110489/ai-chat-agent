@@ -4,6 +4,8 @@ import 'highlight.js/styles/github-dark.css';
 import 'katex/dist/katex.min.css';
 import App from './App.tsx';
 import './index.css';
+import './workbench.css';
+import './rail.css';
 
 // Default to clean Codex light-first theme (user can still switch to dark in Settings)
 const savedTheme = localStorage.getItem('ai_chat_theme') || 'light';

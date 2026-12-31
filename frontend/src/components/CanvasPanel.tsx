@@ -543,14 +543,16 @@ export const CanvasPanel: React.FC<CanvasPanelProps> = ({
           >
             <Download className="w-3.5 h-3.5" />
           </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-            title="关闭 Canvas"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          {!embedded && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+              title="关闭 Canvas"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

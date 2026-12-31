@@ -14,6 +14,7 @@ import {
   FileEdit,
   FileText,
   FolderKanban,
+  ListChecks,
   GitFork,
   Globe,
   Image as ImageIcon,
@@ -39,12 +40,17 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAppStore, type ApprovalMode, type ReasoningEffort } from '../store/useAppStore';
-import type { Attachment, GoalItem, Message, Preset } from '../types';
+import { CodexWorkspace, TaskIdeas } from './CodexWorkspace';
+import type { ProjectGitSummary, Attachment, GoalItem, Message, Preset } from '../types';
 import { ModelSelector } from './ModelSelector';
 import { BranchInfo, MessageItem } from './MessageItem';
 import type { CitationSource } from './SourcesDrawer';
 
 interface ChatViewProps {
+  git: ProjectGitSummary | null;
+  onChooseProject: (id: string | null) => void;
+  onCreateProject: () => void;
+  binding: boolean;
   visibleMessages: Message[];
   branchInfoMap: Record<string, BranchInfo>;
   streamingMessage: Message | null;
@@ -74,16 +80,16 @@ interface ChatViewProps {
   onGoBack?: () => void;
   onGoForward?: () => void;
   summaryCard?: React.ReactNode;
-  rightPanel?: React.ReactNode;
+  rightPanel?: (addComment: (text: string) => void) => React.ReactNode;
 }
 
 const APPROVAL_META: Record<
   ApprovalMode,
   { label: string; desc: string; icon: React.ComponentType<{ className?: string }> }
 > = {
-  ask: { label: 'Ask for approval', desc: '写文件/命令执行前弹窗确认', icon: ShieldCheck },
-  auto: { label: 'Auto-approve', desc: '自动执行所有授权工具', icon: Zap },
-  read_only: { label: 'Read-only', desc: '仅允许读取文件与搜索', icon: Eye },
+  ask: { label: '请求审批', desc: '写文件/命令执行前弹窗确认', icon: ShieldCheck },
+  auto: { label: '自动批准', desc: '自动执行所有授权工具', icon: Zap },
+  read_only: { label: '只读', desc: '仅允许读取文件与搜索', icon: Eye },
 };
 
 export const ChatView: React.FC<ChatViewProps> = ({
@@ -106,7 +112,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
   onConfirmTool,
   onForkSession,
   onBranchFromMessage,
-  onToggleTerminal: _onToggleTerminal,
+  onToggleTerminal,
+  onChooseProject, onCreateProject, git, binding,
   canGoBack,
   canGoForward,
   onGoBack,
@@ -115,9 +122,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
   rightPanel,
 }) => {
   const {
+    productMode, openSpecialTab,
     sidebarOpen,
     setSidebarOpen,
     rightRailOpen,
+    rightTabs,
     summaryCardOpen,
     setSummaryCardOpen,
     toggleRightPanel,
@@ -140,6 +149,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
     setCanvasArtifact,
   } = useAppStore();
 
+  const codex = productMode === 'codex';
+  const currentProject = projects.find(p => p.id === activeSession?.project_id);
+  const hasWorkspace = Boolean(currentProject?.workspace_path);
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [dismissed, setDismissed] = useState(false);
   const [input, setInput] = useState('');
   const draftsRef = useRef<Record<string, string>>({});
   const prevSessionIdRef = useRef<string | null>(null);
@@ -166,6 +180,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [tempDraft, setTempDraft] = useState(0.7);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
 
+  const commandsRef = useRef<HTMLDivElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const approvalMenuRef = useRef<HTMLDivElement>(null);
   const moreActionsRef = useRef<HTMLDivElement>(null);
@@ -208,6 +223,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
   }, []);
 
   useEffect(() => {
+    setSlashIndex(0);
+    setDismissed(false);
     const prevId = prevSessionIdRef.current;
     const nextId = activeSession?.id ?? null;
     if (prevId && prevId !== nextId) draftsRef.current[prevId] = input;
@@ -292,7 +309,26 @@ export const ChatView: React.FC<ChatViewProps> = ({
     rec.start();
   };
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.code !== 'KeyB' || event.repeat) return;
+      if (useAppStore.getState().activeModal || document.querySelector('.workspace-rail[data-full="true"]')) return;
+      event.preventDefault();
+      toggleRightPanel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggleRightPanel]);
+
   const slashCommands = [
+    ...(codex ? [
+      { cmd: '/goals', desc: '查看任务清单', run: () => setGoalsOpen(v => !v) },
+      ...(hasWorkspace ? [
+        { cmd: '/diff', desc: '查看代码变更', run: () => openSpecialTab('changes') },
+        { cmd: '/files', desc: '打开项目文件', run: () => openSpecialTab('files') },
+        { cmd: '/terminal', desc: '切换终端', run: () => onToggleTerminal?.() },
+      ] : []),
+    ] : []),
     { cmd: '/web', desc: '切换联网搜索', run: () => toggleTool('web_search') },
     { cmd: '/code', desc: '切换 Python 代码解释器', run: () => toggleTool('code_interpreter') },
     { cmd: '/plugins', desc: '切换外部插件 (MCP / OpenAPI)', run: () => toggleTool('plugins') },
@@ -301,10 +337,23 @@ export const ChatView: React.FC<ChatViewProps> = ({
     { cmd: '/settings', desc: '打开设置中心', run: () => setActiveModal('settings') },
   ];
 
-  const showSlashMenu = input.startsWith('/') && !input.includes(' ') && !input.includes('\n');
+  const showSlashMenu = !dismissed && input.startsWith('/') && !input.includes(' ') && !input.includes('\n');
   const filteredSlash = showSlashMenu
     ? slashCommands.filter((s) => s.cmd.startsWith(input.toLowerCase()))
     : [];
+
+  const chooseCommand = (item: typeof slashCommands[number]) => {
+    setInput('');
+    setSlashIndex(0);
+    item.run();
+    textareaRef.current?.focus();
+  };
+  const draft = (text: string) => {
+    setInput(text);
+    setDismissed(false);
+    setSlashIndex(0);
+    textareaRef.current?.focus();
+  };
 
   const handleCompactSession = async () => {
     if (!activeSession || compacting) return;
@@ -334,7 +383,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     const trimmed = input.trim();
-    if ((!trimmed && pendingAttachments.length === 0) || isStreaming) return;
+    if ((!trimmed && pendingAttachments.length === 0) || isStreaming || binding || uploading) return;
     if (trimmed.toLowerCase() === '/compact') {
       setInput('');
       handleCompactSession();
@@ -342,12 +391,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
     }
 
     const exactSlash = slashCommands.find((s) => s.cmd === trimmed.toLowerCase());
-    if (exactSlash) {
+    if (exactSlash && !dismissed) {
       exactSlash.run();
       setInput('');
       return;
     }
 
+    if (!providers.some(p => p.is_enabled && p.models.length)) {
+      setActiveModal('providers');
+      return;
+    }
     setInput('');
     if (activeSession?.id) draftsRef.current[activeSession.id] = '';
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -379,24 +432,22 @@ export const ChatView: React.FC<ChatViewProps> = ({
     ? [...visibleMessages, streamingMessage]
     : visibleMessages;
   const isEmpty = allMessages.length === 0;
-  const currentProject = projects.find((p) => p.id === activeSession?.project_id);
+
   const activePreset = presets.find((p) => p.id === activePresetId);
   const ApprovalIcon = APPROVAL_META[approvalMode].icon;
 
-  // 1:1 Codex Desktop Composer Card
+  // Shared task composer
   const composerBox = (
-    <div className="w-full max-w-[720px] mx-auto relative">
+    <div className="task-composer w-full max-w-[720px] mx-auto relative">
       {filteredSlash.length > 0 && (
-        <div className="absolute left-0 bottom-full mb-2 w-72 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-strong)] shadow-xl p-1.5 z-30">
-          {filteredSlash.map((item) => (
+        <div ref={commandsRef} className="command-list absolute left-0 bottom-full mb-2 w-72 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-strong)] shadow-xl p-1.5 z-30">
+          {filteredSlash.map((item, index) => (
             <button
               key={item.cmd}
               type="button"
-              onClick={() => {
-                item.run();
-                setInput('');
-                textareaRef.current?.focus();
-              }}
+              aria-pressed={index === slashIndex}
+              onMouseEnter={() => setSlashIndex(index)}
+              onClick={() => chooseCommand(item)}
               className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-[var(--bg-surface)] text-xs text-left"
             >
               <span className="font-mono font-semibold">{item.cmd}</span>
@@ -453,9 +504,25 @@ export const ChatView: React.FC<ChatViewProps> = ({
           rows={1}
           value={input}
           onPaste={handlePaste}
-          onChange={(e) => setInput(e.target.value)}
+          aria-label="输入任务"
+          onChange={(e) => { setInput(e.target.value); setDismissed(false); setSlashIndex(0); }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
+            if (filteredSlash.length) {
+              if (e.key === 'Escape') { setDismissed(true); return; }
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const index = (slashIndex + (e.key === 'ArrowDown' ? 1 : -1) + filteredSlash.length) % filteredSlash.length;
+                setSlashIndex(index);
+                commandsRef.current?.children[index]?.scrollIntoView({block: 'nearest'});
+                return;
+              }
+              if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+                e.preventDefault();
+                chooseCommand(filteredSlash[slashIndex] || filteredSlash[0]);
+                return;
+              }
+            }
             const requireCmd = settings.enter_behavior === 'cmd_enter';
             const shouldSend = requireCmd
               ? e.key === 'Enter' && (e.ctrlKey || e.metaKey)
@@ -465,12 +532,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
               handleSubmit();
             }
           }}
-          placeholder={isTemporaryChat ? 'Temporary chat...' : 'Work with Codex'}
+          placeholder={isTemporaryChat ? '临时对话' : codex ? (isEmpty ? '描述任务，或输入 / 查看命令' : '继续提问或描述下一步任务') : '询问任何问题'}
           className="w-full bg-transparent px-1 py-1 text-[14.5px] leading-6 placeholder-[var(--text-muted)] focus:outline-none resize-none max-h-[180px]"
         />
 
         {/* Bottom Control Row matching Codex screenshot: [+ Ask for approval] ... [Model · High  Mic  ↑] */}
-        <div className="flex items-center justify-between gap-2 pt-1.5">
+        <div className="composer-actions flex items-center justify-between gap-2 pt-1.5">
           {/* Left: + and Ask for approval */}
           <div className="flex items-center gap-1 flex-wrap">
             <input
@@ -500,7 +567,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               </button>
 
               {plusMenuOpen && (
-                <div className="absolute left-0 bottom-full mb-2 w-56 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-strong)] shadow-xl p-1.5 z-30 text-xs">
+                <div className="composer-tools absolute left-0 bottom-full mb-2 w-56 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-strong)] shadow-xl p-1.5 z-30 text-xs">
                   <button
                     type="button"
                     onClick={() => {
@@ -510,7 +577,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-[var(--bg-surface)] text-left"
                   >
                     <UploadCloud className="w-4 h-4 text-[var(--text-secondary)]" />
-                    <span>Add photos & files</span>
+                    <span>添加照片和文件</span>
                   </button>
                   <div className="my-1 border-t border-[var(--border-subtle)]" />
                   <button
@@ -523,20 +590,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <ImageIcon className="w-4 h-4 text-[var(--text-secondary)]" />
-                      <span>Create image</span>
+                      <span>生成图片</span>
                     </span>
-                    {deepResearchMode && (
-              <button
-                type="button"
-                onClick={() => setDeepResearchMode(false)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/10 text-[#2563eb] text-[11.5px] font-medium hover:bg-sky-500/20 transition"
-              >
-                <SearchCheck className="w-3 h-3" />
-                <span>Deep research</span>
-                <X className="w-3 h-3" />
-              </button>
-            )}
-            {enabledTools.includes('image_gen') && (
+                    {enabledTools.includes('image_gen') && (
                       <span className="w-2 h-2 rounded-full bg-sky-500" />
                     )}
                   </button>
@@ -550,7 +606,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <Brain className="w-4 h-4 text-[var(--text-secondary)]" />
-                      <span>Think longer</span>
+                      <span>深度思考</span>
                     </span>
                     {thinkLonger && <span className="w-2 h-2 rounded-full bg-sky-500" />}
                   </button>
@@ -567,7 +623,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <SearchCheck className="w-4 h-4 text-sky-500" />
-                      <span>Deep research</span>
+                      <span>深度研究</span>
                     </span>
                     {deepResearchMode && <span className="w-2 h-2 rounded-full bg-sky-500" />}
                   </button>
@@ -581,7 +637,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <Globe className="w-4 h-4 text-[var(--text-secondary)]" />
-                      <span>Web search</span>
+                      <span>联网搜索</span>
                     </span>
                     {enabledTools.includes('web_search') && (
                       <span className="w-2 h-2 rounded-full bg-sky-500" />
@@ -611,7 +667,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <BookOpen className="w-4 h-4 text-[var(--text-secondary)]" />
-                      <span>Study and learn</span>
+                      <span>学习与辅导</span>
                     </span>
                     {studyMode && <span className="w-2 h-2 rounded-full bg-sky-500" />}
                   </button>
@@ -626,7 +682,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <Terminal className="w-4 h-4 text-[var(--text-secondary)]" />
-                      <span>Code interpreter</span>
+                      <span>代码解释器</span>
                     </span>
                     {enabledTools.includes('code_interpreter') && (
                       <span className="w-2 h-2 rounded-full bg-sky-500" />
@@ -642,7 +698,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <Plug className="w-4 h-4 text-[var(--text-secondary)]" />
-                      <span>MCP & Plugins</span>
+                      <span>MCP 与插件</span>
                     </span>
                     {enabledTools.includes('plugins') && (
                       <span className="w-2 h-2 rounded-full bg-sky-500" />
@@ -660,7 +716,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/10 text-[#2563eb] text-[11.5px] font-medium hover:bg-sky-500/20 transition"
               >
                 <BookOpen className="w-3 h-3" />
-                <span>Study</span>
+                <span>学习</span>
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -682,7 +738,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/10 text-[#2563eb] text-[11.5px] font-medium hover:bg-sky-500/20 transition"
               >
                 <Brain className="w-3 h-3" />
-                <span>Think</span>
+                <span>思考</span>
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -693,7 +749,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/10 text-[#2563eb] text-[11.5px] font-medium hover:bg-sky-500/20 transition"
               >
                 <SearchCheck className="w-3 h-3" />
-                <span>Deep research</span>
+                <span>深度研究</span>
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -704,7 +760,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/10 text-[#2563eb] text-[11.5px] font-medium hover:bg-sky-500/20 transition"
               >
                 <ImageIcon className="w-3 h-3" />
-                <span>Image</span>
+                <span>图片</span>
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -715,14 +771,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 type="button"
                 onClick={() => setApprovalMenuOpen((v) => !v)}
                 className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition"
-                title="工具执行审批策略"
+                aria-label={APPROVAL_META[approvalMode].label} title="工具执行审批策略"
               >
                 <ApprovalIcon className="w-3.5 h-3.5" />
                 <span>{APPROVAL_META[approvalMode].label}</span>
               </button>
 
               {approvalMenuOpen && (
-                <div className="absolute left-0 bottom-full mb-2 w-60 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-strong)] shadow-xl p-1.5 z-30 text-xs">
+                <div className="approval-options absolute left-0 bottom-full mb-2 w-60 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-strong)] shadow-xl p-1.5 z-30 text-xs">
                   {(['ask', 'auto', 'read_only'] as ApprovalMode[]).map((mode) => {
                     const MIcon = APPROVAL_META[mode].icon;
                     return (
@@ -769,26 +825,20 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
           {/* Right: Model + Effort, Mic, Send */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="hidden sm:flex items-center gap-1 text-xs text-[var(--text-muted)]">
+            <div className="model-tools flex items-center gap-1 text-xs text-[var(--text-muted)]">
               <ModelSelector
+                compact
                 providers={providers}
                 providerId={activeSession?.provider_id ?? null}
                 model={activeSession?.model ?? null}
                 onChange={onSelectModel}
                 onOpenProviders={() => setActiveModal('providers')}
               />
-              <button
-                type="button"
-                onClick={() => {
-                  const order: ReasoningEffort[] = ['low', 'medium', 'high'];
-                  const next = order[(order.indexOf(reasoningEffort) + 1) % order.length];
-                  setReasoningEffort(next);
-                }}
-                className="px-1.5 py-0.5 rounded hover:bg-[var(--bg-surface)] text-[11px] capitalize"
-                title="点击切换推理强度 (Low / Medium / High)"
-              >
-                {reasoningEffort}
-              </button>
+              <select aria-label="推理强度" title="推理强度" value={reasoningEffort}
+                onChange={e => setReasoningEffort(e.target.value as ReasoningEffort)}
+                className="effort-select">
+                <option value="low">低</option><option value="medium">中</option><option value="high">高</option>
+              </select>
             </div>
 
             <button
@@ -816,7 +866,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             ) : (
               <button
                 type="submit"
-                disabled={!input.trim() && pendingAttachments.length === 0}
+                disabled={binding || uploading || (!input.trim() && pendingAttachments.length === 0)}
                 className="w-8 h-8 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)] disabled:opacity-25 flex items-center justify-center transition"
                 title="发送"
               >
@@ -826,6 +876,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
         </div>
       </form>
+      {codex && (
+        <CodexWorkspace key={activeSession?.id} git={git}
+          canChoose={!!activeSession && isEmpty && !activeSession.messages.length && !binding && !isTemporaryChat}
+          onChoose={onChooseProject} onCreate={onCreateProject}
+          onCommands={() => input ? textareaRef.current?.focus() : draft('/')} showCommands={!input} />
+      )}
     </div>
   );
 
@@ -843,8 +899,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
         setDraggingOver(false);
         if (e.dataTransfer.files?.length) handleFiles(e.dataTransfer.files);
       }}
-      className="flex-1 flex flex-col min-w-0 h-full bg-[var(--bg-main)] relative"
+      className="chat-split relative flex-1 flex min-w-0 min-h-0 overflow-hidden bg-[var(--bg-main)]"
     >
+      <div className="chat-thread flex-1 flex flex-col min-w-0 h-full relative">
       {draggingOver && (
         <div
           onDragLeave={() => setDraggingOver(false)}
@@ -856,12 +913,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
       )}
 
       {/* Minimal Codex Top Bar (40px) */}
-      <header className="h-10 shrink-0 px-3.5 flex items-center justify-between gap-3">
+      <header className="chat-topbar h-10 shrink-0 px-3.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 min-w-0">
           {!sidebarOpen && (
             <>
               <button
                 type="button"
+                title="打开侧边栏"
                 onClick={() => setSidebarOpen(true)}
                 className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
               >
@@ -869,6 +927,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               </button>
               <button
                 type="button"
+                title="新建对话"
                 onClick={onCreateSession}
                 className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
               >
@@ -908,19 +967,18 @@ export const ChatView: React.FC<ChatViewProps> = ({
             }}
             className="inline-flex items-center gap-1 text-sm font-medium truncate hover:bg-[var(--bg-surface)] px-2 py-1 rounded-lg transition"
           >
-            <span className="truncate max-w-[320px] text-[13px]">{activeSession?.title || 'New chat'}</span>
+            <span className="truncate max-w-[320px] text-[13px]">{activeSession?.title || '新对话'}</span>
             <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
           </button>
 
           {currentProject && (
-            <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+            <span className="thread-project hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
               <FolderKanban className="w-3 h-3" />
               {currentProject.name}
             </span>
           )}
         </div>
 
-        {/* Official ChatGPT.exe 26.1215 Top-Right Bar: Share + More + Summary Card + Right Panel */}
         <div className="flex items-center gap-1">
           {!isEmpty && activeSession && (
             <a
@@ -930,7 +988,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               title="分享 / 导出 Markdown"
             >
               <Share className="w-3.5 h-3.5" />
-              <span>Share</span>
+              <span>导出</span>
             </a>
           )}
 
@@ -950,6 +1008,20 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
             {moreActionsOpen && (
               <div className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-strong)] shadow-xl p-1.5 z-30 text-xs">
+                {codex && activeSession && (
+                  <button
+                    type="button"
+                    aria-pressed={goalsOpen}
+                    onClick={() => {
+                      setMoreActionsOpen(false);
+                      setGoalsOpen(v => !v);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-[var(--bg-surface)] text-left"
+                  >
+                    <ListChecks size={15} />
+                    任务清单
+                  </button>
+                )}
                 {activeSession && !isEmpty && onForkSession && (
                   <button
                     type="button"
@@ -999,18 +1071,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
             <SlidersHorizontal className="w-3.5 h-3.5" />
           </button>
 
-          <button
-            type="button"
-            onClick={toggleRightPanel}
-            className={`p-1.5 rounded-full transition ${
-              rightRailOpen
-                ? 'text-[var(--text-primary)] bg-[var(--bg-surface)]/80 hover:bg-[var(--bg-surface)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
-            }`}
-            title="切换右侧工作台 (新标签页 / 浏览器 / 终端 / 变更 / 文件)"
-          >
-            <PanelRight className="w-4 h-4" />
-          </button>
+          {(!rightRailOpen || rightTabs.length === 0) && (
+            <button
+              type="button"
+              onClick={toggleRightPanel}
+              className="p-1.5 rounded-full transition text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+              title="打开右侧栏 (Ctrl+Shift+B)"
+            >
+              <PanelRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </header>
 
@@ -1098,7 +1168,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-3 space-y-2 text-xs">
             <div className="flex items-center justify-between">
               <span className="font-medium text-[var(--text-secondary)]">
-                Session Goals ({(activeSession.goals || []).filter((g) => g.status === 'done').length}/
+                任务清单 ({(activeSession.goals || []).filter((g) => g.status === 'done').length}/
                 {(activeSession.goals || []).length})
               </span>
               <button
@@ -1177,7 +1247,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
         </div>
       )}
 
-      <div className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
         <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative">
       {summaryCard}
       {error && (
@@ -1196,10 +1265,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
       {/* Main Content */}
       {isEmpty ? (
-        <div className="flex-1 flex flex-col items-center justify-center px-4 pb-16">
+        <div className="task-home flex-1 flex flex-col items-center justify-center px-4 pb-16">
           <div className="w-full max-w-[720px] flex flex-col items-center">
+            {codex && !activePreset && <svg className="task-mark" viewBox="0 0 48 44" fill="none" stroke="currentColor" strokeWidth="3.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 37C8 37 3 32 3 25c0-5 3-10 8-12C14 6 21 3 28 6c5 1 8 5 9 9 5 1 8 5 8 11 0 6-5 11-11 11H15Z"/>
+              <path d="m15 17 6 6-6 6m10-1h7" />
+            </svg>}
             <h1 className="text-2xl sm:text-[28px] font-semibold tracking-tight mb-2 text-center">
-              {activePreset ? activePreset.name : '有什么我可以帮你的？'}
+              {activePreset ? activePreset.name : codex ? '今天想构建什么？' : '有什么我可以帮你的？'}
             </h1>
             {activePreset && (
               <div className="mb-5 flex flex-col items-center gap-2 text-center">
@@ -1217,6 +1290,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               </div>
             )}
             {composerBox}
+            {codex && !activePreset && !input && !pendingAttachments.length && <TaskIdeas onChoose={draft} />}
             {activePreset?.starter_prompts && activePreset.starter_prompts.length > 0 && (
               <div className="mt-4 w-full grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {activePreset.starter_prompts.slice(0, 4).map((sp) => (
@@ -1411,8 +1485,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
         </>
       )}
         </div>
-        {rightPanel}
       </div>
+      {rightPanel?.(text => {
+        setInput(prev => (prev ? prev + '\n' : '') + text);
+        textareaRef.current?.focus();
+      })}
     </main>
   );
 };

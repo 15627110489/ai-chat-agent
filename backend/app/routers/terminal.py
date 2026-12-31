@@ -102,8 +102,9 @@ async def terminal_ws(websocket: WebSocket, project_id: str | None = Query(defau
         pass
     finally:
         reader_task.cancel()
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(asyncio.CancelledError, Exception):
             await reader_task
         with contextlib.suppress(Exception):
             if proc.poll() is None:
                 proc.kill()
+            await asyncio.to_thread(proc.wait, timeout=3)
