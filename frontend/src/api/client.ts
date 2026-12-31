@@ -27,6 +27,26 @@ import type {
   UsageStats,
 } from '../types';
 
+async function readErrorDetail(res: Response, fallbackPrefix = 'HTTP'): Promise<string> {
+  const fallback = `${fallbackPrefix} ${res.status}`;
+  let raw = '';
+  try {
+    raw = await res.text();
+  } catch {
+    return fallback;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  try {
+    const body = JSON.parse(trimmed);
+    if (typeof body?.detail === 'string') return body.detail;
+    if (body?.detail) return JSON.stringify(body.detail);
+  } catch {
+    // Non-JSON response (e.g., proxy HTML/plain text error)
+  }
+  return trimmed.length > 300 ? `${trimmed.slice(0, 300)}...` : trimmed;
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
@@ -36,19 +56,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
-    try {
-      const body = await res.json();
-      if (typeof body?.detail === 'string') {
-        detail = body.detail;
-      } else if (body?.detail) {
-        detail = JSON.stringify(body.detail);
-      }
-    } catch {
-      const text = await res.text();
-      if (text) detail = text;
-    }
-    throw new Error(detail);
+    throw new Error(await readErrorDetail(res));
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -159,7 +167,7 @@ export const api = {
     if (scope?.project_id) form.append('project_id', scope.project_id);
     if (scope?.preset_id) form.append('preset_id', scope.preset_id);
     const res = await fetch('/api/attachments', { method: 'POST', body: form });
-    if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+    if (!res.ok) throw new Error(await readErrorDetail(res, 'Upload failed'));
     return (await res.json()) as Attachment;
   },
   listAttachments: (params: { project_id?: string; preset_id?: string; session_id?: string }) => {
@@ -396,7 +404,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title, markdown }),
     });
-    if (!res.ok) throw new Error(`DOCX export failed (${res.status})`);
+    if (!res.ok) throw new Error(await readErrorDetail(res, 'DOCX export failed'));
     return await res.blob();
   },
 
@@ -415,15 +423,7 @@ export const api = {
     });
 
     if (!res.ok) {
-      let detail = `HTTP ${res.status}`;
-      try {
-        const body = await res.json();
-        if (typeof body?.detail === 'string') detail = body.detail;
-      } catch {
-        const text = await res.text();
-        if (text) detail = text;
-      }
-      throw new Error(detail);
+      throw new Error(await readErrorDetail(res));
     }
 
     if (!res.body) throw new Error('ReadableStream not supported');
