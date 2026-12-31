@@ -387,25 +387,36 @@ async def compact_session_context(session_id: str) -> dict:
             cursor = await db.execute("SELECT * FROM providers WHERE id = ?", (provider_id,))
             p_row = await cursor.fetchone()
             if p_row and p_row["is_enabled"]:
-                try:
-                    parts: list[str] = []
-                    async for ev in llm_router.stream_chat(
-                        provider=dict(p_row),
-                        model=model,
-                        messages=[
-                            {
-                                "role": "system",
-                                "content": "请将以下对话压缩为精炼的中文上下文摘要（不超过 350 字），保留关键决策、文件路径、结论和待办事项。",
-                            },
-                            {"role": "user", "content": transcript},
-                        ],
-                        temperature=0.2,
-                    ):
-                        if ev["type"] == "delta":
-                            parts.append(ev["content"])
-                    summary = "".join(parts).strip()
-                except Exception:
-                    summary = ""
+                prov_dict = dict(p_row)
+                if prov_dict.get("provider_type") == "codex_sdk" and session.get("codex_thread_id"):
+                    try:
+                        from app.services.codex_sdk_service import compact_codex_thread
+
+                        ok = await compact_codex_thread(session["codex_thread_id"], prov_dict)
+                        if ok:
+                            summary = f"已通过 Codex SDK 原生压缩线程（thread_id={session['codex_thread_id']}）。"
+                    except Exception:
+                        summary = ""
+                else:
+                    try:
+                        parts: list[str] = []
+                        async for ev in llm_router.stream_chat(
+                            provider=prov_dict,
+                            model=model,
+                            messages=[
+                                {
+                                    "role": "system",
+                                    "content": "请将以下对话压缩为精炼的中文上下文摘要（不超过 350 字），保留关键决策、文件路径、结论和待办事项。",
+                                },
+                                {"role": "user", "content": transcript},
+                            ],
+                            temperature=0.2,
+                        ):
+                            if ev["type"] == "delta":
+                                parts.append(ev["content"])
+                        summary = "".join(parts).strip()
+                    except Exception:
+                        summary = ""
 
         if not summary:
             # Deterministic extractive fallback when offline or no LLM configured
@@ -447,12 +458,34 @@ async def fork_session(
         new_session_id = str(uuid.uuid4())
         now = utc_now_iso()
         new_title = f"{src['title']} (Fork)"[:200]
+        forked_codex_thread_id: str | None = None
+        if src.get("codex_thread_id") and src.get("provider_id"):
+            cursor = await db.execute("SELECT * FROM providers WHERE id = ?", (src["provider_id"],))
+            p_row = await cursor.fetchone()
+            if p_row and p_row["provider_type"] == "codex_sdk":
+                ws_path: str | None = None
+                if src.get("project_id"):
+                    cursor = await db.execute(
+                        "SELECT workspace_path FROM projects WHERE id = ?", (src["project_id"],)
+                    )
+                    proj_row = await cursor.fetchone()
+                    if proj_row and proj_row["workspace_path"]:
+                        ws_path = proj_row["workspace_path"].strip()
+                try:
+                    from app.services.codex_sdk_service import fork_codex_thread
+
+                    forked_codex_thread_id = await fork_codex_thread(
+                        src["codex_thread_id"], cwd=ws_path, provider=dict(p_row)
+                    )
+                except Exception:
+                    forked_codex_thread_id = None
+
         await db.execute(
             """
             INSERT INTO sessions (
                 id, title, provider_id, model, system_prompt, temperature,
-                project_id, is_pinned, is_archived, active_leaf_id, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?)
+                project_id, is_pinned, is_archived, active_leaf_id, codex_thread_id, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?, ?)
             """,
             (
                 new_session_id,
@@ -462,6 +495,7 @@ async def fork_session(
                 src.get("system_prompt") or "",
                 float(src.get("temperature") or 0.7),
                 src.get("project_id"),
+                forked_codex_thread_id,
                 now,
                 now,
             ),

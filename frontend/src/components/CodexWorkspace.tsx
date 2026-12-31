@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Folder, FolderPlus, GitBranch, ListChecks, SearchCode, TestTubeDiagonal } from 'lucide-react';
+import { Check, ChevronDown, Cpu, Folder, FolderPlus, GitBranch, ListChecks, SearchCode, TestTubeDiagonal } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { ProjectGitSummary } from '../types';
 
@@ -28,9 +28,22 @@ interface WorkspaceProps {
   onCommands: () => void;
   showCommands: boolean;
   git: ProjectGitSummary | null;
+  isUsingCodexSdk?: boolean;
+  hasCodexSdkProvider?: boolean;
+  onEnableCodexSdk?: () => void;
 }
 
-export function CodexWorkspace({ canChoose, onChoose, onCreate, onCommands, showCommands, git }: WorkspaceProps) {
+export function CodexWorkspace({
+  canChoose,
+  onChoose,
+  onCreate,
+  onCommands,
+  showCommands,
+  git,
+  isUsingCodexSdk,
+  hasCodexSdkProvider,
+  onEnableCodexSdk,
+}: WorkspaceProps) {
   const { projects, activeSession, openSpecialTab } = useAppStore();
   const project = projects.find(p => p.id === activeSession?.project_id);
   const [open, setOpen] = useState(false);
@@ -87,6 +100,23 @@ export function CodexWorkspace({ canChoose, onChoose, onCreate, onCommands, show
           <GitBranch size={14} /><span className="truncate">{git.branch}</span>
         </button>
       )}
+      {isUsingCodexSdk ? (
+        <span
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+          title="当前会话由官方 Codex SDK (codex app-server) 驱动"
+        >
+          <Cpu size={12} />Codex SDK
+        </span>
+      ) : onEnableCodexSdk ? (
+        <button
+          type="button"
+          onClick={onEnableCodexSdk}
+          title="切换到官方 Codex SDK 原生运行时"
+          className="inline-flex items-center gap-1 text-[11px]"
+        >
+          <Cpu size={13} />{hasCodexSdkProvider ? '切换 Codex SDK' : '接入 Codex SDK'}
+        </button>
+      ) : null}
       {showCommands && <button type="button" className="ml-auto" onClick={onCommands} title="查看斜杠命令"><kbd>/</kbd> 命令</button>}
     </div>
   );

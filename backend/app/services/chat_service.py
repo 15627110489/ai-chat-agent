@@ -207,10 +207,11 @@ async def prepare_chat_turn(
 
         # Fetch attachment metadata for new user message
         att_meta_list: list[dict[str, Any]] = []
+        raw_att_list: list[dict[str, Any]] = []
         if request.attachment_ids:
             placeholders = ",".join("?" for _ in request.attachment_ids)
             cursor = await db.execute(
-                f"SELECT id, filename, mime_type, size_bytes, is_image FROM attachments WHERE id IN ({placeholders})",
+                f"SELECT id, filename, mime_type, size_bytes, is_image, storage_path, extracted_text FROM attachments WHERE id IN ({placeholders})",
                 request.attachment_ids,
             )
             for r in await cursor.fetchall():
@@ -222,6 +223,16 @@ async def prepare_chat_turn(
                         "size_bytes": r["size_bytes"],
                         "is_image": bool(r["is_image"]),
                         "url": f"/api/attachments/{r['id']}/file",
+                    }
+                )
+                raw_att_list.append(
+                    {
+                        "id": r["id"],
+                        "filename": r["filename"],
+                        "mime_type": r["mime_type"],
+                        "is_image": bool(r["is_image"]),
+                        "storage_path": r["storage_path"] or "",
+                        "extracted_text": r["extracted_text"] or "",
                     }
                 )
 
@@ -529,11 +540,30 @@ async def prepare_chat_turn(
     kept_rev.reverse()
     llm_messages.extend(kept_rev)
 
-    active_tools = await load_active_tools(
-        enabled_tool_keys=tool_keys,
-        provider_supports_tools=bool(provider.get("supports_tools", 1)),
-        approval_mode=request.approval_mode,
-    )
+    is_codex_sdk = provider.get("provider_type") == "codex_sdk"
+    codex_dev_sections: list[str] = []
+    if is_codex_sdk:
+        if (session.get("system_prompt") or "").strip():
+            codex_dev_sections.append(session["system_prompt"].strip())
+        if project_prompt:
+            codex_dev_sections.append(f"[项目指令]\n{project_prompt}")
+        if request.study_mode:
+            codex_dev_sections.append("当前已开启学习与辅导模式：采用苏格拉底式教学法，分步引导思考。")
+        if request.canvas_mode:
+            codex_dev_sections.append("当前已开启 Canvas 模式：主要代码或文档请用清晰的 Markdown 代码块包裹。")
+        if request.think_longer:
+            codex_dev_sections.append("当前已开启深度思考模式：先严谨推理与验证边界条件，再给出结论。")
+        if not request.is_temporary:
+            mem_block = await memory_service.get_active_memories_prompt(project_id=project_id)
+            if mem_block:
+                codex_dev_sections.append(mem_block)
+        active_tools = {}
+    else:
+        active_tools = await load_active_tools(
+            enabled_tool_keys=tool_keys,
+            provider_supports_tools=bool(provider.get("supports_tools", 1)),
+            approval_mode=request.approval_mode,
+        )
 
     return {
         "session_id": session_id,
@@ -550,11 +580,30 @@ async def prepare_chat_turn(
         "project_id": project_id,
         "workspace_path": workspace_path,
         "reasoning_effort": effective_effort,
+        "approval_mode": request.approval_mode,
+        "codex_thread_id": session.get("codex_thread_id"),
+        "raw_user_content": content_text,
+        "raw_attachments": raw_att_list,
+        "reset_codex_thread": bool(request.truncate_from_message_id or request.branch_mode),
+        "codex_developer_instructions": "\n\n".join(codex_dev_sections),
     }
 
 
 async def stream_chat_turn(turn: dict[str, Any]) -> AsyncIterator[str]:
     """Stream SSE frames with Multi-step Tool Calling loop, HITL confirmation, and persistence."""
+    if (turn.get("provider") or {}).get("provider_type") == "codex_sdk":
+        from app.services import codex_sdk_service
+
+        async for frame in codex_sdk_service.stream_codex_turn(
+            turn=turn,
+            pending_confirmations=PENDING_CONFIRMATIONS,
+            sse_frame_fn=_sse_frame,
+            persist_assistant_fn=_persist_assistant_message,
+            hitl_timeout=HITL_TIMEOUT_SECONDS,
+        ):
+            yield frame
+        return
+
     content_parts: list[str] = []
     reasoning_parts: list[str] = []
     tool_call_records: list[dict[str, Any]] = []

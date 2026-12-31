@@ -199,6 +199,11 @@ async def test_provider_connection(
     model: str,
 ) -> dict[str, Any]:
     """Test connectivity for a provider/model pair and measure latency in ms."""
+    if provider.get("provider_type") == "codex_sdk":
+        from app.services.codex_sdk_service import test_codex_connection
+
+        return await test_codex_connection(provider, model)
+
     start = time.perf_counter()
     try:
         params = build_litellm_params(provider, model)
@@ -227,8 +232,13 @@ async def test_provider_connection(
 
 
 async def fetch_provider_models(provider: dict[str, Any]) -> list[str]:
-    """Auto-discover available models from Ollama (/api/tags) or OpenAI-compatible (/models)."""
+    """Auto-discover available models from Ollama (/api/tags), Codex SDK, or OpenAI-compatible (/models)."""
     provider_type = provider["provider_type"]
+    if provider_type == "codex_sdk":
+        from app.services.codex_sdk_service import list_codex_models
+
+        return await list_codex_models(provider)
+
     base_url = (provider.get("base_url") or "").strip().rstrip("/")
     api_key = resolve_api_key(provider.get("api_key"))
 

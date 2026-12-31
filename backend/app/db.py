@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     active_leaf_id TEXT,
     compacted_summary TEXT NOT NULL DEFAULT '',
     goals_json TEXT NOT NULL DEFAULT '[]',
+    codex_thread_id TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (provider_id) REFERENCES providers(id) ON DELETE SET NULL,
@@ -198,6 +199,7 @@ MIGRATION_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("active_leaf_id", "TEXT"),
         ("compacted_summary", "TEXT NOT NULL DEFAULT ''"),
         ("goals_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ("codex_thread_id", "TEXT"),
     ],
     "messages": [
         ("parent_id", "TEXT"),

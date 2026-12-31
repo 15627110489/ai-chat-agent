@@ -15,6 +15,7 @@ from app.routers import (
     automations,
     browser,
     chat,
+    codex,
     hooks,
     media,
     memories,
@@ -55,6 +56,7 @@ app.add_middleware(
 )
 
 app.include_router(providers.router)
+app.include_router(codex.router)
 app.include_router(presets.router)
 app.include_router(projects.router)
 app.include_router(attachments.router)

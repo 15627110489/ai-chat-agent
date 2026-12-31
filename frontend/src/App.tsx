@@ -491,17 +491,25 @@ export const App: React.FC = () => {
               prev ? { ...prev, tool_calls: accumulatedToolCalls } : prev
             );
           } else if (evt.type === 'tool_confirm_required') {
+            const exists = accumulatedToolCalls.some((tc) => tc.call_id === evt.call_id);
+            accumulatedToolCalls = exists
+              ? accumulatedToolCalls.map((tc) =>
+                  tc.call_id === evt.call_id
+                    ? { ...tc, pending: true, requires_confirmation: true }
+                    : tc
+                )
+              : [
+                  ...accumulatedToolCalls,
+                  {
+                    call_id: evt.call_id,
+                    name: evt.name,
+                    arguments: evt.arguments,
+                    pending: true,
+                    requires_confirmation: true,
+                  },
+                ];
             setStreamingMessage((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    tool_calls: (prev.tool_calls || []).map((tc) =>
-                      tc.call_id === evt.call_id
-                        ? { ...tc, pending: true, requires_confirmation: true }
-                        : tc
-                    ),
-                  }
-                : prev
+              prev ? { ...prev, tool_calls: accumulatedToolCalls } : prev
             );
           } else if (evt.type === 'tool_result') {
             accumulatedToolCalls = accumulatedToolCalls.map((tc) =>
@@ -712,6 +720,29 @@ export const App: React.FC = () => {
   };
 
   const activeProjectObj = projects.find((p) => p.id === activeProjectViewId) || null;
+  const codexSdkProvider = useMemo(
+    () => providers.find((p) => p.provider_type === 'codex_sdk' && p.is_enabled) || null,
+    [providers]
+  );
+  const isUsingCodexSdk = Boolean(
+    codexSdkProvider && activeSession?.provider_id === codexSdkProvider.id
+  );
+  const handleEnableCodexSdk = async () => {
+    setError(null);
+    try {
+      let target = codexSdkProvider;
+      if (!target || !target.models.length) {
+        target = await api.enableCodexProvider();
+        await refreshProviders();
+      }
+      if (activeSession && target.models.length > 0) {
+        await handleSelectModel(target.id, target.models[0]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const effectiveProjectId = activeSession?.project_id || null;
   const workspace = projects.find(p => p.id === effectiveProjectId)?.workspace_path;
   const tabKind = rightTabs.find(t => t.id === activeRightTabId)?.kind;
@@ -813,6 +844,9 @@ export const App: React.FC = () => {
               canGoForward={navIdx < navHistory.length - 1}
               onGoBack={handleGoBack}
               onGoForward={handleGoForward}
+              isUsingCodexSdk={isUsingCodexSdk}
+              hasCodexSdkProvider={Boolean(codexSdkProvider)}
+              onEnableCodexSdk={handleEnableCodexSdk}
               summaryCard={
                 summaryCardOpen && !activeProjectObj && !libraryViewOpen ? (
                   <ChatSummaryCard

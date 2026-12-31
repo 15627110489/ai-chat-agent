@@ -22,7 +22,9 @@ from app.plugins.workspace_tools import (
 
 @pytest.mark.asyncio
 async def test_codex_workspace_and_python_tools_e2e(client, tmp_path: Path):
-    ctx = {"workspace_path": str(tmp_path), "session_id": "test-codex-e2e"}
+    ws = tmp_path / "workspace"
+    ws.mkdir(parents=True, exist_ok=True)
+    ctx = {"workspace_path": str(ws), "session_id": "test-codex-e2e"}
 
     # 1. Create a .py file
     wf_res = json.loads(
@@ -32,7 +34,7 @@ async def test_codex_workspace_and_python_tools_e2e(client, tmp_path: Path):
         )
     )
     assert wf_res["ok"] is True
-    assert (tmp_path / "scripts" / "hello.py").is_file()
+    assert (ws / "scripts" / "hello.py").is_file()
 
     # 2. List & Read & Search
     ld_res = json.loads(await ListDirTool().execute({"path": "scripts"}, context=ctx))

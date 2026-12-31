@@ -79,6 +79,9 @@ interface ChatViewProps {
   canGoForward?: boolean;
   onGoBack?: () => void;
   onGoForward?: () => void;
+  isUsingCodexSdk?: boolean;
+  hasCodexSdkProvider?: boolean;
+  onEnableCodexSdk?: () => void;
   summaryCard?: React.ReactNode;
   rightPanel?: (addComment: (text: string) => void) => React.ReactNode;
 }
@@ -118,6 +121,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
   canGoForward,
   onGoBack,
   onGoForward,
+  isUsingCodexSdk,
+  hasCodexSdkProvider,
+  onEnableCodexSdk,
   summaryCard,
   rightPanel,
 }) => {
@@ -880,6 +886,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
         <CodexWorkspace key={activeSession?.id} git={git}
           canChoose={!!activeSession && isEmpty && !activeSession.messages.length && !binding && !isTemporaryChat}
           onChoose={onChooseProject} onCreate={onCreateProject}
+          isUsingCodexSdk={isUsingCodexSdk}
+          hasCodexSdkProvider={hasCodexSdkProvider}
+          onEnableCodexSdk={onEnableCodexSdk}
           onCommands={() => input ? textareaRef.current?.focus() : draft('/')} showCommands={!input} />
       )}
     </div>

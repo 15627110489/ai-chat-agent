@@ -7,7 +7,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-ProviderType = Literal["openai", "anthropic", "gemini", "ollama", "openai_compatible"]
+ProviderType = Literal[
+    "openai",
+    "anthropic",
+    "gemini",
+    "ollama",
+    "openai_compatible",
+    "codex_sdk",
+]
 MessageRole = Literal["user", "assistant", "system"]
 PluginType = Literal["openapi", "mcp_stdio", "mcp_sse", "local_python"]
 
@@ -168,6 +175,17 @@ class ProviderTestResponse(BaseModel):
 
 class ProviderFetchModelsResponse(BaseModel):
     models: list[str]
+
+
+class CodexStatusResponse(BaseModel):
+    available: bool
+    binary_path: str = ""
+    version: str = ""
+    authenticated: bool = False
+    account_type: str = "none"
+    plan_type: str = ""
+    models: list[str] = Field(default_factory=list)
+    error: str | None = None
 
 
 # -------------------- Project Schemas (M1 & M3) --------------------
@@ -399,6 +417,7 @@ class SessionSummary(BaseModel):
     active_leaf_id: str | None = None
     compacted_summary: str = ""
     goals: list[dict[str, Any]] = Field(default_factory=list)
+    codex_thread_id: str | None = None
     message_count: int = 0
     created_at: str
     updated_at: str
@@ -418,6 +437,7 @@ class SessionSummary(BaseModel):
             active_leaf_id=row.get("active_leaf_id"),
             compacted_summary=row.get("compacted_summary") or "",
             goals=_parse_json(row.get("goals_json"), []),
+            codex_thread_id=row.get("codex_thread_id"),
             message_count=int(row.get("message_count") or 0),
             created_at=row["created_at"],
             updated_at=row["updated_at"],

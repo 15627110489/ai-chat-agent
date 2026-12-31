@@ -11,7 +11,13 @@ import {
   Zap,
 } from 'lucide-react';
 import { api } from '../api/client';
-import type { Provider, ProviderPayload, ProviderTestResult, ProviderType } from '../types';
+import type {
+  CodexStatus,
+  Provider,
+  ProviderPayload,
+  ProviderTestResult,
+  ProviderType,
+} from '../types';
 
 interface ProviderModalProps {
   isOpen: boolean;
@@ -30,6 +36,14 @@ interface VendorTemplate {
 }
 
 const VENDOR_TEMPLATES: VendorTemplate[] = [
+  {
+    label: 'Codex SDK',
+    name: 'Codex SDK',
+    provider_type: 'codex_sdk',
+    base_url: '',
+    api_key_hint: '',
+    models: [],
+  },
   {
     label: 'OpenAI',
     name: 'OpenAI',
@@ -106,15 +120,32 @@ export const ProviderModal: React.FC<ProviderModalProps> = ({
   const [testModel, setTestModel] = useState('');
   const [testResult, setTestResult] = useState<ProviderTestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [codexStatus, setCodexStatus] = useState<CodexStatus | null>(null);
+  const [enablingCodex, setEnablingCodex] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setError(null);
     setTestResult(null);
+    api.getCodexStatus().then(setCodexStatus).catch(() => setCodexStatus(null));
     if (providers.length > 0 && !selectedId) {
       selectProvider(providers[0]);
     }
   }, [isOpen, providers]);
+
+  const handleEnableCodex = async () => {
+    setEnablingCodex(true);
+    setError(null);
+    try {
+      const saved = await api.enableCodexProvider();
+      await onChanged();
+      selectProvider(saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setEnablingCodex(false);
+    }
+  };
 
   const selectProvider = (p: Provider) => {
     setSelectedId(p.id);
@@ -344,6 +375,45 @@ export const ProviderModal: React.FC<ProviderModalProps> = ({
               </div>
             )}
 
+            {form.provider_type === 'codex_sdk' && (
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 text-xs">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="font-medium flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        codexStatus?.available ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
+                    <span>
+                      {codexStatus?.available
+                        ? `本机 Codex CLI v${codexStatus.version || '未知'}`
+                        : '未检测到本机 Codex CLI'}
+                    </span>
+                    {codexStatus?.authenticated && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 text-[10px]">
+                        已登录（{codexStatus.account_type}
+                        {codexStatus.plan_type ? ` · ${codexStatus.plan_type}` : ''}）
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    直连官方 codex app-server v2 运行时（原生沙箱 / apply_patch / HITL 审批）。已登录时 Base URL 与 API Key 可留空。
+                  </p>
+                </div>
+                {codexStatus?.available && (
+                  <button
+                    type="button"
+                    onClick={handleEnableCodex}
+                    disabled={enablingCodex}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)] text-xs font-medium disabled:opacity-50"
+                  >
+                    {enablingCodex && <Loader2 className="w-3 h-3 animate-spin" />}
+                    一键接入本机 Codex SDK
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
@@ -371,6 +441,7 @@ export const ProviderModal: React.FC<ProviderModalProps> = ({
                   className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-sm focus:outline-none"
                 >
                   <option value="openai_compatible">openai_compatible（兼容/DeepSeek/vLLM）</option>
+                  <option value="codex_sdk">codex_sdk（官方 Codex SDK / App-Server）</option>
                   <option value="openai">openai（OpenAI 官方）</option>
                   <option value="anthropic">anthropic（Claude 官方）</option>
                   <option value="gemini">gemini（Google Gemini）</option>

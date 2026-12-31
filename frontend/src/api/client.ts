@@ -3,6 +3,7 @@ import type {
   Automation,
   BrowserPageData,
   ChatRequestPayload,
+  CodexStatus,
   FileTreeNode,
   GoalItem,
   HookConfig,
@@ -69,6 +70,9 @@ export const api = {
     }),
   fetchProviderModels: (id: string) =>
     requestJson<{ models: string[] }>(`/api/providers/${id}/fetch-models`, { method: 'POST' }),
+  getCodexStatus: () => requestJson<CodexStatus>('/api/codex/status'),
+  enableCodexProvider: () =>
+    requestJson<Provider>('/api/codex/enable', { method: 'POST' }),
 
   // Projects
   listProjects: () => requestJson<Project[]>('/api/projects'),

@@ -3,7 +3,19 @@ export type ProviderType =
   | 'anthropic'
   | 'gemini'
   | 'ollama'
-  | 'openai_compatible';
+  | 'openai_compatible'
+  | 'codex_sdk';
+
+export interface CodexStatus {
+  available: boolean;
+  binary_path: string;
+  version: string;
+  authenticated: boolean;
+  account_type: string;
+  plan_type: string;
+  models: string[];
+  error: string | null;
+}
 
 export interface Provider {
   id: string;
@@ -153,6 +165,7 @@ export interface SessionSummary {
   active_leaf_id?: string | null;
   compacted_summary?: string;
   goals?: GoalItem[];
+  codex_thread_id?: string | null;
   message_count?: number;
   created_at: string;
   updated_at: string;

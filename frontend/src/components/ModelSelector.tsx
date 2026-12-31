@@ -11,11 +11,12 @@ interface ModelSelectorProps {
   onOpenProviders: () => void;
 }
 
-function getModelBadges(model: string, supportsTools: boolean): string[] {
+function getModelBadges(model: string, supportsTools: boolean, isCodexSdk = false): string[] {
   const lower = model.toLowerCase();
   const badges: string[] = [];
+  if (isCodexSdk) badges.push('SDK');
   if (/(reasoner|r1|o1|o3|o4|thinking|qwq)/.test(lower)) badges.push('推理');
-  if (/(4o|vision|claude-3|claude-4|gemini|vl|gpt-5)/.test(lower)) badges.push('视觉');
+  if (/(4o|vision|claude-3|claude-4|gemini|vl|gpt-5|gpt-6)/.test(lower)) badges.push('视觉');
   if (supportsTools) badges.push('工具');
   return badges;
 }
@@ -120,7 +121,11 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                     <div className="space-y-0.5">
                       {p.models.map((m) => {
                         const isSelected = p.id === providerId && m === model;
-                        const badges = getModelBadges(m, p.supports_tools);
+                        const badges = getModelBadges(
+                          m,
+                          p.supports_tools,
+                          p.provider_type === 'codex_sdk'
+                        );
                         return (
                           <button
                             key={`${p.id}::${m}`}
