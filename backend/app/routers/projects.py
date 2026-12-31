@@ -309,7 +309,7 @@ async def get_project_file_tree(
 @router.get("/{project_id}/git/diff")
 async def get_project_file_diff(
     project_id: str, path: str = Query(..., min_length=1),
-    scope: str | None = Query(None, pattern="^(staged|unstaged)$"),
+    scope: str | None = Query(None, pattern="^(staged|unstaged|all)$"),
 ) -> dict[str, Any]:
     """Return unified diff for a specific file in the bound workspace."""
     _, ws_path = await _get_project_workspace(project_id)
@@ -367,70 +367,171 @@ async def auto_review_project_diff(project_id: str) -> dict[str, Any]:
     if not summary.get("is_git_repo"):
         raise HTTPException(status_code=400, detail=summary.get("error") or "Not a Git repository")
 
-    diff_text = (summary.get("diff") or "").strip()
-    files = summary.get("files") or []
+    all_scope = (summary.get("scopes") or {}).get("all") or {}
+    diff_text = ((all_scope.get("diff") or summary.get("diff")) or "").strip()
+    files = all_scope.get("files") or summary.get("files") or []
+    branch = summary.get("branch") or ""
     if not diff_text and not files:
         return {
-            "branch": summary.get("branch"),
+            "ok": True,
+            "status": "clean",
+            "branch": branch,
+            "model": "",
+            "provider_name": "",
+            "total_files": 0,
             "reviewed_files": 0,
-            "report_markdown": f"# Auto-Review ({summary.get('branch')})\n\n工作区干净，暂无未提交改动需要审查。",
+            "truncated": False,
+            "error": None,
+            "report_markdown": f"# Auto-Review ({branch})\n\n工作区干净，暂无未提交改动需要审查。",
         }
 
-    review_md = ""
+    review_limit = 24_000
+    truncated = bool(all_scope.get("truncated")) or len(diff_text) > review_limit
+    review_instructions = ""
+
     async with get_db() as db:
         cursor = await db.execute(
-            "SELECT * FROM providers WHERE is_enabled = 1 ORDER BY updated_at DESC LIMIT 1"
+            "SELECT * FROM providers WHERE is_enabled = 1 "
+            "ORDER BY CASE WHEN provider_type = 'codex_sdk' THEN 0 ELSE 1 END, updated_at DESC LIMIT 1"
         )
         p_row = await cursor.fetchone()
-
-    if p_row:
-        provider = dict(p_row)
-        models = json.loads(provider.get("models_json") or "[]")
-        if models:
-            file_list = "\n".join(f"- [{f['status']}] {f['path']}" for f in files[:40])
-            prompt = (
-                f"分支：{summary.get('branch')}\n变更文件：\n{file_list}\n\n"
-                f"Unified Diff：\n```diff\n{diff_text[:18000]}\n```"
-            )
+        s_cursor = await db.execute(
+            "SELECT value_json FROM settings WHERE key = 'code_review_instructions'"
+        )
+        s_row = await s_cursor.fetchone()
+        if s_row and s_row["value_json"]:
             try:
-                parts: list[str] = []
-                async for ev in llm_router.stream_chat(
-                    provider=provider,
-                    model=models[0],
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": (
-                                "你是资深代码审查工程师（Codex Auto-Review）。请审查这份 Git Diff，"
-                                "按 Markdown 格式输出：1) 总体评价 2) 潜在 Bug / 安全隐患（标注文件路径）"
-                                " 3) 改进建议。若无明显问题请明确说明。"
-                            ),
-                        },
-                        {"role": "user", "content": prompt},
-                    ],
-                    temperature=0.2,
-                ):
-                    if ev["type"] == "delta":
-                        parts.append(ev["content"])
-                review_md = "".join(parts).strip()
+                val = json.loads(s_row["value_json"])
+                if isinstance(val, str):
+                    review_instructions = val.strip()
             except Exception:
-                review_md = ""
+                pass
 
-    if not review_md:
-        lines = [
-            f"# Auto-Review Summary ({summary.get('branch')})",
-            "",
-            f"- 变更文件数：**{len(files)}**",
-            "",
-            "## 变更清单",
-        ]
-        for f in files[:30]:
-            lines.append(f"- `{f['status']}` `{f['path']}`")
-        review_md = "\n".join(lines)
+    if not p_row:
+        err_msg = "未配置已启用的模型提供商，无法执行 AI 代码审查。"
+        return {
+            "ok": False,
+            "status": "failed",
+            "branch": branch,
+            "model": "",
+            "provider_name": "",
+            "total_files": len(files),
+            "reviewed_files": 0,
+            "truncated": truncated,
+            "error": err_msg,
+            "report_markdown": f"# Auto-Review 失败\n\n原因：{err_msg}",
+        }
+
+    provider = dict(p_row)
+    models = json.loads(provider.get("models_json") or "[]")
+    if not models:
+        err_msg = f"提供商「{provider['name']}」尚未配置可用模型。"
+        return {
+            "ok": False,
+            "status": "failed",
+            "branch": branch,
+            "model": "",
+            "provider_name": provider["name"],
+            "total_files": len(files),
+            "reviewed_files": 0,
+            "truncated": truncated,
+            "error": err_msg,
+            "report_markdown": f"# Auto-Review 失败\n\n原因：{err_msg}",
+        }
+
+    used_model = models[0]
+    file_list = "\n".join(f"- [{f['status']}] {f['path']}" for f in files[:60])
+    prompt = (
+        f"分支：{branch}\n变更文件（共 {len(files)} 个）：\n{file_list}\n\n"
+        f"{'注：Diff 已截断至前 24000 字符。\n' if truncated else ''}"
+        f"Unified Diff：\n```diff\n{diff_text[:review_limit]}\n```"
+    )
+    sys_prompt = (
+        "你是资深代码审查工程师（Codex Auto-Review）。请审查这份 Git Diff，"
+        "按 Markdown 格式输出：1) 总体评价 2) 潜在 Bug / 安全隐患（标注文件路径与行号）"
+        " 3) 改进建议。若无明显问题请明确说明。"
+    )
+    if review_instructions:
+        sys_prompt += f"\n\n附加审查规则：\n{review_instructions}"
+
+    review_md = ""
+    err_msg = ""
+    try:
+        if provider.get("provider_type") == "codex_sdk":
+            from app.services import codex_sdk_service
+
+            async def _noop_persist(**_kwargs):
+                return None
+
+            def _json_frame(payload: dict[str, Any]) -> str:
+                return json.dumps(payload, ensure_ascii=False)
+
+            parts: list[str] = []
+            async for raw_evt in codex_sdk_service.stream_codex_turn(
+                turn={
+                    "session_id": f"auto-review-{project_id}",
+                    "provider": provider,
+                    "provider_id": provider["id"],
+                    "model": used_model,
+                    "is_temporary": True,
+                    "workspace_path": ws_path,
+                    "approval_mode": "read_only",
+                    "raw_user_content": prompt,
+                    "raw_attachments": [],
+                    "codex_developer_instructions": sys_prompt,
+                },
+                pending_confirmations={},
+                sse_frame_fn=_json_frame,
+                persist_assistant_fn=_noop_persist,
+            ):
+                evt = json.loads(raw_evt)
+                if evt.get("type") == "delta":
+                    parts.append(str(evt.get("content") or ""))
+                elif evt.get("type") == "error":
+                    err_msg = str(evt.get("message") or "Codex review error")
+            review_md = "".join(parts).strip()
+        else:
+            parts = []
+            async for ev in llm_router.stream_chat(
+                provider=provider,
+                model=used_model,
+                messages=[
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=0.2,
+            ):
+                if ev["type"] == "delta":
+                    parts.append(ev["content"])
+            review_md = "".join(parts).strip()
+    except Exception as exc:
+        err_msg = str(exc)
+
+    if err_msg or not review_md:
+        final_err = err_msg or "模型未返回审查内容。"
+        return {
+            "ok": False,
+            "status": "failed",
+            "branch": branch,
+            "model": used_model,
+            "provider_name": provider["name"],
+            "total_files": len(files),
+            "reviewed_files": 0,
+            "truncated": truncated,
+            "error": final_err,
+            "report_markdown": f"# Auto-Review 失败\n\n原因：{final_err}",
+        }
 
     return {
-        "branch": summary.get("branch"),
+        "ok": True,
+        "status": "completed",
+        "branch": branch,
+        "model": used_model,
+        "provider_name": provider["name"],
+        "total_files": len(files),
         "reviewed_files": len(files),
+        "truncated": truncated,
+        "error": None,
         "report_markdown": review_md,
     }
 

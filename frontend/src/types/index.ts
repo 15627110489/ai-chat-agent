@@ -242,8 +242,18 @@ export interface ReviewFile {
   binary?: boolean;
 }
 
+export interface GitScopeSummary {
+  files: ReviewFile[];
+  diff: string;
+  truncated: boolean;
+}
+
 export interface ProjectGitSummary {
-  scopes?: Record<'staged' | 'unstaged', { files: ReviewFile[]; diff: string; truncated: boolean }>;
+  scopes?: {
+    all?: GitScopeSummary;
+    staged: GitScopeSummary;
+    unstaged: GitScopeSummary;
+  };
   is_git_repo: boolean;
   branch?: string;
   remote_url?: string;

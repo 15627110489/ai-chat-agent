@@ -97,7 +97,7 @@ export const api = {
     }),
   getProjectTree: (id: string) =>
     requestJson<{ workspace_path: string; tree: FileTreeNode[] }>(`/api/projects/${id}/tree`),
-  getProjectFileDiff: (id: string, path: string, scope: 'unstaged' | 'staged') =>
+  getProjectFileDiff: (id: string, path: string, scope: 'all' | 'unstaged' | 'staged') =>
     requestJson<{ path: string; diff: string }>(
       `/api/projects/${id}/git/diff?path=${encodeURIComponent(path)}&scope=${scope}`
     ),
@@ -118,7 +118,18 @@ export const api = {
       { method: 'POST', body: JSON.stringify(payload) }
     ),
   autoReviewProject: (id: string) =>
-    requestJson<{ branch: string; reviewed_files: number; report_markdown: string }>(
+    requestJson<{
+      ok?: boolean;
+      status?: string;
+      branch: string;
+      model?: string;
+      provider_name?: string;
+      total_files?: number;
+      reviewed_files: number;
+      truncated?: boolean;
+      error?: string | null;
+      report_markdown: string;
+    }>(
       `/api/projects/${id}/auto-review`,
       { method: 'POST' }
     ),

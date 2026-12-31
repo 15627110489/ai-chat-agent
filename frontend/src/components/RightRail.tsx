@@ -333,9 +333,23 @@ export const RightRail: React.FC<RightRailProps> = ({
         )}
 
         {activeTab?.kind === 'changes' && (
-          <SplitDiffView projectId={projectId} gitInfo={gitInfo} loading={gitLoading}
-            onRefresh={refreshGit} onComment={onComment}
-            onOpenFile={path => handleOpenFileNode({ path, type:'file', name: path.split('/').pop() || path })}/>
+          <SplitDiffView
+            projectId={projectId}
+            gitInfo={gitInfo}
+            loading={gitLoading}
+            fileRevision={fileRevision}
+            onRefresh={refreshGit}
+            onComment={onComment}
+            onOpenFile={path => handleOpenFileNode({ path, type:'file', name: path.split('/').pop() || path })}
+            onOpenReview={(markdown, title) =>
+              openOutputTab({
+                title: title || 'AI Code Review.md',
+                language: 'markdown',
+                code: markdown,
+                projectId: projectId || undefined,
+              })
+            }
+          />
         )}
 
         {activeTab?.kind === 'files' &&

@@ -451,10 +451,13 @@ async def prepare_chat_turn(
             rag_lines.append(f"--- 来源: {c['filename']} ---\n{c['text']}")
         system_sections.append("\n\n".join(rag_lines))
 
-    # Resolve enabled tools (always include workspace, web_search & enabled plugins when provider supports tools)
+    # Resolve enabled tools: only auto-include workspace when a valid workspace_path is bound
     tool_keys = list(request.enabled_tools or [])
     if bool(provider.get("supports_tools", 1)):
-        for default_key in ("workspace", "web_search", "plugins"):
+        default_keys = ["web_search", "plugins"]
+        if workspace_path:
+            default_keys.insert(0, "workspace")
+        for default_key in default_keys:
             if default_key not in tool_keys:
                 tool_keys.append(default_key)
     if not request.is_temporary and await memory_service.is_memory_globally_enabled():

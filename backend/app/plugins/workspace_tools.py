@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
+import os
 import re
+import signal
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +32,26 @@ _DANGEROUS_CMD_PATTERNS = (
 
 def _is_dangerous_command(cmd: str) -> bool:
     return any(pat.search(cmd) for pat in _DANGEROUS_CMD_PATTERNS)
+
+
+def _kill_process_tree(proc: subprocess.Popen[bytes]) -> None:
+    """Force-terminate a subprocess and all of its descendants across Windows and POSIX."""
+    if proc.poll() is not None:
+        return
+    try:
+        if sys.platform == "win32":
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                capture_output=True,
+                timeout=5,
+            )
+        else:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except Exception:
+        with contextlib.suppress(Exception):
+            proc.kill()
+    with contextlib.suppress(Exception):
+        proc.wait(timeout=3)
 
 
 def _resolve_root(context: dict[str, Any] | None) -> Path:
@@ -358,24 +382,43 @@ class RunCommandTool(ToolAdapter):
                 {"error": "Blocked potentially destructive shell command for workspace safety"},
                 ensure_ascii=False,
             )
+        proc: subprocess.Popen[bytes] | None = None
         try:
-            res = await asyncio.to_thread(
-                subprocess.run,
-                cmd,
-                shell=True,
-                cwd=str(root),
-                capture_output=True,
-                timeout=30,
-            )
+            popen_kwargs: dict[str, Any] = {
+                "shell": True,
+                "cwd": str(root),
+                "stdout": subprocess.PIPE,
+                "stderr": subprocess.PIPE,
+            }
+            if sys.platform == "win32":
+                popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            else:
+                popen_kwargs["start_new_session"] = True
+            proc = subprocess.Popen(cmd, **popen_kwargs)
+            comm_task = asyncio.create_task(asyncio.to_thread(proc.communicate))
+            try:
+                stdout_b, stderr_b = await asyncio.wait_for(asyncio.shield(comm_task), timeout=30.0)
+            except asyncio.TimeoutError:
+                _kill_process_tree(proc)
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(comm_task, timeout=2.0)
+                return json.dumps({"error": "Command timed out after 30s"}, ensure_ascii=False)
+            except asyncio.CancelledError:
+                _kill_process_tree(proc)
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(comm_task, timeout=2.0)
+                raise
             return json.dumps(
                 {
-                    "exit_code": res.returncode,
-                    "stdout": (res.stdout or b"").decode("utf-8", errors="replace")[:12_000],
-                    "stderr": (res.stderr or b"").decode("utf-8", errors="replace")[:6_000],
+                    "exit_code": proc.returncode,
+                    "stdout": (stdout_b or b"").decode("utf-8", errors="replace")[:12_000],
+                    "stderr": (stderr_b or b"").decode("utf-8", errors="replace")[:6_000],
                 },
                 ensure_ascii=False,
             )
-        except subprocess.TimeoutExpired:
-            return json.dumps({"error": "Command timed out after 30s"}, ensure_ascii=False)
+        except asyncio.CancelledError:
+            raise
         except Exception as exc:
+            if proc is not None:
+                _kill_process_tree(proc)
             return json.dumps({"error": str(exc)}, ensure_ascii=False)

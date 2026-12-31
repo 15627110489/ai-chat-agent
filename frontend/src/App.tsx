@@ -594,6 +594,9 @@ export const App: React.FC = () => {
           await loadSession(targetSession.id);
           await refreshSessions();
           await refreshMemories();
+          if (targetSession.project_id) {
+            void git.refreshGit();
+          }
         } catch {
           // ignore
         }

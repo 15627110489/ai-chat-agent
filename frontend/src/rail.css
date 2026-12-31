@@ -131,7 +131,21 @@
 [data-theme=light] .code-patch .hljs-title,
 [data-theme=light] .code-patch .hljs-built_in { color:#704b95; }
 [data-theme=light] .code-patch .hljs-comment { color:#74787e; }
+[data-theme=dark] .code-patch .hljs-keyword,
+[data-theme=dark] .code-patch .hljs-literal { color:#ff7b72; }
+[data-theme=dark] .code-patch .hljs-string,
+[data-theme=dark] .code-patch .hljs-number { color:#a5d6ff; }
+[data-theme=dark] .code-patch .hljs-title,
+[data-theme=dark] .code-patch .hljs-built_in { color:#d2a8ff; }
+[data-theme=dark] .code-patch .hljs-comment { color:#8b949e; }
 .code-patch .hljs-attr { color:inherit; }
+.diff-word-add { background:color-mix(in srgb,#26ad62 32%,transparent); color:inherit; border-radius:2px; padding:0 1px; }
+.diff-word-del { background:color-mix(in srgb,#f35658 30%,transparent); color:inherit; border-radius:2px; padding:0 1px; }
+.status-badge { font-size:10.5px; line-height:1; padding:2px 6px; border-radius:999px; font-weight:500; white-space:nowrap; }
+.status-add { color:var(--plus); background:color-mix(in srgb,#26ad62 12%,transparent); }
+.status-mod { color:#9a6700; background:color-mix(in srgb,#d29922 14%,transparent); }
+.status-del { color:var(--minus); background:color-mix(in srgb,#f35658 12%,transparent); }
+[data-theme=dark] .status-mod { color:#e3b341; }
 .review-file { content-visibility:auto; contain-intrinsic-size:auto 42px; }
 .review-file:has(.code-patch) { contain-intrinsic-size:auto 350px; }
 .rail-body .review-pane .draft-added { background:var(--hover); margin:0 12px 5px; font-size:12px; }

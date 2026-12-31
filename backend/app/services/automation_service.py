@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -39,8 +40,6 @@ async def run_automation_now(automation_id: str) -> dict[str, Any]:
             )
             p_row = await cursor.fetchone()
             if p_row:
-                import json
-
                 models = json.loads(p_row["models_json"] or "[]")
                 provider_id = p_row["id"]
                 model = models[0] if models else ""
@@ -72,8 +71,36 @@ async def run_automation_now(automation_id: str) -> dict[str, Any]:
                 approval_mode="read_only",
             )
             turn = await prepare_chat_turn(session_id, req)
-            async for _frame in stream_chat_turn(turn):
-                pass
+            async for frame in stream_chat_turn(turn):
+                for line in str(frame).splitlines():
+                    stripped = line.strip()
+                    if not stripped.startswith("data:"):
+                        continue
+                    raw = stripped[5:].strip()
+                    if not raw:
+                        continue
+                    try:
+                        evt = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(evt, dict) and evt.get("type") == "error":
+                        msg = str(evt.get("message") or "Model execution error")
+                        status_label = f"error:{msg[:120]}"
+                        error_detail = msg
+        except asyncio.CancelledError:
+            status_label = "cancelled"
+            finished_at = utc_now_iso()
+            async with get_db() as db:
+                await db.execute(
+                    """
+                    UPDATE automations
+                    SET last_run_at = ?, last_session_id = ?, last_status = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (finished_at, session_id, status_label, finished_at, automation_id),
+                )
+                await db.commit()
+            raise
         except Exception as exc:
             status_label = f"error:{str(exc)[:120]}"
             error_detail = str(exc)
