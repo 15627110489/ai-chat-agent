@@ -4,6 +4,7 @@ import 'highlight.js/styles/github-dark.css';
 import 'katex/dist/katex.min.css';
 import App from './App.tsx';
 import './index.css';
+import './tokens.css';
 import './workbench.css';
 import './rail.css';
 
