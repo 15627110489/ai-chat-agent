@@ -1,55 +1,39 @@
-# AI Chat Agent — 类 ChatGPT 多模型自由配置 Agent
+# AI Chat Agent — 纯 TypeScript Monorepo + Codex SDK 单引擎
 
-本地运行的类 ChatGPT 多模型自由配置 Web 应用，采用 **React (Vite + TypeScript + Tailwind CSS)** + **Python (FastAPI + SQLite + LiteLLM)** 架构，遵循 **Spec-Driven Development (Spec Kit)** 开发。
+本地运行的 **类 ChatGPT 智能体与工程工作台**，采用 **纯 TypeScript Monorepo（`pnpm workspace`）+ 微内核与垂直特性切片 + `@openai/codex-sdk` 单引擎** 架构，遵循 **Spec-Driven Development (Spec Kit)** 开发。
 
-## 核心功能（V1 MVP）
+> 旧版 Python/FastAPI + React v1 代码已归档至 git tag `archive/python-v1` 及 `master` 分支。
 
-- **多模型自由配置**：支持 `openai`、`anthropic`、`gemini`、`ollama`、`openai_compatible`（DeepSeek / 中转站 / vLLM），内置一键厂商模板、API Key 脱敏展示、留空不覆盖、`env:ENV_VAR` 环境变量解析、连通性测试（返回延迟 ms 或明确报错）。
-- **类 ChatGPT 流式对话**：左侧多会话管理（新建、切换、自动命名、重命名、删除）、顶部按 Provider 分组切换模型、SSE 实时流式输出、Markdown / GFM 表格 / 代码块高亮与一键复制。
-- **思考链折叠展示**：自动识别并实时流式展示 `reasoning_content`（兼容 DeepSeek-R1 / Claude / Gemini），支持折叠与展开。
-- **灵活对话控制**：支持停止生成（保留已生成内容）、重新生成、任意历史消息编辑并重发。
-- **角色预设（轻量版 GPTs）**：管理常用 System Prompt 与默认 Temperature，并可在会话中一键应用或临时调整。
+## 仓库结构
+
+- `packages/contracts/`：前后端共享 Zod 契约（`src/core/` 核心死锁区 + `src/features/` 切片自治区）
+- `apps/server/`：Fastify v5 + `better-sqlite3` + Drizzle ORM + `@openai/codex-sdk` 微内核后端
+- `apps/web/`：React 18 + Vite + Tailwind CSS v4 + Zustand 极薄前端聊天壳（含 UI Slot 注册表）
+- `docs/`：架构与分阶段执行文档（`01_ARCHITECTURE.md`、`02_CODEX_ENGINE.md`、`03_CONTRACTS_AND_DB.md`）
+- `specs/009-ts-monorepo-core/`：本次重构的 Spec Kit 规格、计划、契约与任务清单
 
 ## 快速启动
 
-### 1. 安装依赖
-
 ```powershell
-# 后端
-cd backend
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+pnpm install
 
-# 前端
-cd ..\frontend
-npm install
-```
+# Mock 确定性回放模式（推荐联调与 UI 自检）
+$env:MOCK_ENGINE = "1"
+pnpm dev
 
-### 2. 一键启动（Windows）
-
-在项目根目录运行：
-
-```powershell
-.\start.ps1
+# 或使用一键启动脚本
+.\start.ps1 -Mock
 ```
 
 - 后端 API：`http://127.0.0.1:8000`（健康检查 `GET /api/health`）
-- 前端界面：`http://127.0.0.1:5173`
+- 前端界面：`http://127.0.0.1:5173`（`/api` 自动代理到后端）
 
-## 测试与构建验证
+## 强制验证门禁
 
 ```powershell
-# 后端单元测试（Mock LiteLLM）
-cd backend
-.\.venv\Scripts\python.exe -m pytest -v
+# ESLint 架构边界与 300 行上限 → tsc --noEmit → Vitest 全部测试
+pnpm verify
 
-# 前端 TypeScript 检查与生产构建
-cd ..\frontend
-npm run build
+# 前端生产构建检查
+pnpm --filter @app/web build
 ```
-
-## 演进路线
-
-- **V1（已完成）**：多模型路由 + 类 ChatGPT 流式对话 + 思考链 + 角色预设。
-- **V2（预留 `backend/app/plugins/`）**：统一 `ToolAdapter` 接入 OpenAPI Actions、MCP 标准插件与本地 Python 轻插件。
-- **V3**：多模态图片上传、本地 RAG、Docker 代码沙箱与跨会话记忆。

@@ -1,0 +1,130 @@
+import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { ContextPipeline } from '../context/pipeline.js';
+import type { AppDb } from '../db/client.js';
+import { TurnLockManager } from '../engine/turnLock.js';
+import type { AgentEngine } from '../engine/types.js';
+import { deriveSessionTitle, TurnEventBus } from '../events/turnBus.js';
+import { registerAttachmentsRoutes } from '../routes/attachmentsRoutes.js';
+import { registerChatRoutes } from '../routes/chatRoutes.js';
+import { registerCodexRoutes } from '../routes/codexRoutes.js';
+import { registerProvidersRoutes } from '../routes/providersRoutes.js';
+import { registerSessionsRoutes } from '../routes/sessionsRoutes.js';
+import { registerSettingsRoutes } from '../routes/settingsRoutes.js';
+import { AttachmentsService } from '../services/attachmentsService.js';
+import { ChatService } from '../services/chatService.js';
+import { ProvidersService } from '../services/providersService.js';
+import { SessionsService } from '../services/sessionsService.js';
+import { SettingsService } from '../services/settingsService.js';
+import { DevLogger, registerDevLogRoute } from './devLogger.js';
+import { handleFastifyError } from './errors.js';
+
+export interface BuildServerOptions {
+  db: AppDb;
+  engine: AgentEngine;
+  mode: 'codex' | 'mock';
+  uploadsDir: string;
+  logFilePath: string | null;
+  isDev: boolean;
+}
+
+export async function buildServer(options: BuildServerOptions): Promise<FastifyInstance> {
+  const app = Fastify({ logger: false });
+  const logger = new DevLogger(options.logFilePath);
+  const turnLock = new TurnLockManager();
+  const contextPipeline = new ContextPipeline();
+  const turnBus = new TurnEventBus(logger);
+
+  const providersService = new ProvidersService(options.db);
+  const settingsService = new SettingsService(options.db);
+  const attachmentsService = new AttachmentsService(options.db, options.uploadsDir);
+  const sessionsService = new SessionsService(options.db);
+
+  // Priority 10: static base instructions
+  contextPipeline.register({
+    id: 'core.base',
+    priority: 10,
+    contribute: () => '你是一个严谨、务实、乐于协作的本地 AI 工程助手。请使用清晰简洁的中文回复。',
+  });
+
+  // Priority 20: static personalization from settings
+  contextPipeline.register({
+    id: 'core.personalization',
+    priority: 20,
+    contribute: (input) => {
+      const prefs = settingsService.getPersonalization();
+      const lines: string[] = [];
+      if (prefs.nickname) {
+        lines.push(`用户昵称：${prefs.nickname}`);
+      }
+      lines.push(`回答风格偏好：${prefs.tone}`);
+      if (prefs.custom_instructions.trim()) {
+        lines.push(prefs.custom_instructions.trim());
+      }
+      if (input.systemPrompt.trim()) {
+        lines.push(input.systemPrompt.trim());
+      }
+      return lines.join('\n');
+    },
+  });
+
+  // Priority 85: dynamic per-turn toggles
+  contextPipeline.register({
+    id: 'core.turnModes',
+    priority: 85,
+    contribute: (input) => {
+      const flags: string[] = [];
+      if (input.studyMode) {
+        flags.push('当前为学习引导模式：请分步讲解并给出关键思考提示。');
+      }
+      if (input.canvasMode) {
+        flags.push('当前为 Canvas 模式：适合大段文档/代码时请输出结构化结果。');
+      }
+      if (input.thinkLonger) {
+        flags.push('请进行更充分的权衡与边界检查后再给出结论。');
+      }
+      return flags.length > 0 ? flags.join('\n') : null;
+    },
+  });
+
+  // Non-blocking first-turn auto-title listener
+  turnBus.onTurnCompleted((event) => {
+    if (event.isFirstTurn && event.sessionTitle === '新对话') {
+      const title = deriveSessionTitle(event.userMessageText);
+      sessionsService.setTurnState(event.sessionId, { title });
+    }
+  });
+
+  const chatService = new ChatService({
+    engine: options.engine,
+    turnLock,
+    contextPipeline,
+    turnBus,
+    sessions: sessionsService,
+    providers: providersService,
+    attachments: attachmentsService,
+    logger,
+  });
+
+  app.setErrorHandler(handleFastifyError);
+  await app.register(cors, { origin: true });
+  await app.register(multipart, { limits: { fileSize: 25 * 1024 * 1024 } });
+
+  app.get('/api/health', async (_request, reply) => {
+    return reply.send({ ok: true, mode: options.mode });
+  });
+
+  registerCodexRoutes(app, options.engine);
+  registerProvidersRoutes(app, providersService);
+  registerSettingsRoutes(app, settingsService);
+  registerAttachmentsRoutes(app, attachmentsService);
+  registerSessionsRoutes(app, sessionsService, settingsService);
+  registerChatRoutes(app, chatService, sessionsService, turnLock);
+
+  if (options.isDev) {
+    registerDevLogRoute(app, logger);
+  }
+
+  return app;
+}

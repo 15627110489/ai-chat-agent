@@ -1,95 +1,115 @@
-<!--
-Sync Impact Report:
-- Version change: template → 1.0.0 (Initial ratification from AGENTS.md & docs/DEVELOPMENT_PLAN.md)
-- Modified principles:
-  - [PRINCIPLE_1_NAME] → I. Model-Agnostic Routing via LiteLLM
-  - [PRINCIPLE_2_NAME] → II. Security & Secret Hygiene (NON-NEGOTIABLE)
-  - [PRINCIPLE_3_NAME] → III. Unified SSE Streaming Protocol
-  - [PRINCIPLE_4_NAME] → IV. Clean Layering & Plugin Extensibility
-  - [PRINCIPLE_5_NAME] → V. Local-First Simplicity & Spec-Driven Verification
-- Added sections: Technical Constraints & Stack, Development Workflow & Quality Gates
-- Removed sections: None
-- Follow-up TODOs: None
--->
-
 # AI Chat Agent Constitution
 
 ## Core Principles
 
-### I. Model-Agnostic Routing via LiteLLM
-All LLM invocations MUST be routed through a unified LiteLLM abstraction rather than hardcoding
-vendor-specific SDKs. Specifically:
-- When `provider_type == "openai_compatible"`, the model identifier passed to LiteLLM MUST be
-  prefixed with `openai/` (e.g. `openai/deepseek-chat`), accompanied by `api_base` and `api_key`.
-- When `provider_type == "ollama"`, the model identifier MUST be prefixed with `ollama/`, with
-  `api_base` defaulting to `http://localhost:11434`.
-- Official providers (`openai`, `anthropic`, `gemini`) MUST map cleanly to LiteLLM conventions.
-Rationale: Decouples the application from any single LLM vendor and enables 100+ cloud, proxy,
-and local models with a single code path.
+### I. Single-Engine Anti-Corruption Boundary
+All AI agent execution MUST run through a single `AgentEngine` abstraction wrapping
+`@openai/codex-sdk` rather than vendor-specific SDKs or dual-track LLM routers. Specifically:
+- Only modules under `apps/server/src/core/engine/**` are permitted to import
+  `@openai/codex-sdk` (enforced by ESLint `no-restricted-imports`).
+- Business logic and routes MUST invoke the engine solely through the `AgentEngine` interface
+  (`runTurn`, `checkStatus`).
+- Application layers MUST NOT implement hand-rolled multi-turn Function Calling / Tool Loops;
+  all AI-facing capabilities (files, shell, memory, canvas, search, scripts) MUST use the native
+  Codex sandbox or standard MCP Servers.
+Rationale: Isolates upstream SDK churn behind a minimal anti-corruption layer and eliminates
+redundant orchestration complexity.
 
-### II. Security & Secret Hygiene (NON-NEGOTIABLE)
-API keys and credentials MUST never leak in plaintext through read APIs or be accidentally erased:
-- Every endpoint returning Provider records MUST mask `api_key` (e.g. `sk-****1234` or `****`).
-- Updating a Provider with an empty string (`""`) or `None` for `api_key` MUST preserve the
-  previously stored key unchanged.
-- `api_key` values MUST support `env:ENV_VAR_NAME` syntax, resolved at runtime via `os.getenv`,
-  so secrets do not need to be stored in plaintext on disk.
-Rationale: Protects user API credentials in local databases, browser network logs, and UI state.
+### II. Microkernel Architecture & Vertical Slice Isolation
+The repository MUST maintain a thin microkernel (`core/`) and strictly isolated vertical feature
+slices (`features/<name>/`), governed by Contract Lock rules:
+- Core Lock files (`AGENTS.md`, `eslint.config.mjs`, `packages/contracts/src/core/**`,
+  `apps/server/src/core/db/schema.ts`, `apps/server/src/core/engine/types.ts`, and all
+  `*.security.test.ts`) MUST NOT be modified without explicit human approval and a prior change
+  proposal.
+- Vertical slices under `apps/server/src/features/**` and `apps/web/src/features/**` MUST NOT
+  import internals from sibling slices; cross-slice collaboration MUST go through `core/`
+  registries (`ContextContributor`, UI Slot Registry, `onTurnCompleted` event bus) or shared
+  `@app/contracts`.
+- `apps/web/src/core/store/` MUST store ONLY `currentSessionId`, the message tree with active
+  leaf/branch state, and streaming reception state; feature state belongs inside feature slices.
+- Source files under `apps/` and `packages/` MUST stay concise and MUST NOT exceed 300
+  non-blank, non-comment lines (enforced by ESLint `max-lines`).
+Rationale: Keeps core infrastructure stable while enabling independent, testable feature slices.
 
-### III. Unified SSE Streaming Protocol
-Chat generation at `POST /api/sessions/{id}/chat` MUST stream over Server-Sent Events
-(`text/event-stream`) where every frame follows `data: <json>\n\n`.
-- Event types MUST be standardized across V1 and V2: `reasoning` (thinking delta), `delta`
-  (content delta), `tool_call` and `tool_result` (reserved for V2 plugin loop), `done`, and
-  `error`.
-- Partial generated content and reasoning MUST be persisted both on normal completion and on
-  client disconnect/abort.
-Rationale: Guarantees a consistent real-time UX (typewriter output, collapsible thinking chain,
-stop generation) and seamless forward compatibility with V2 tool calling.
+### III. Shared Zod Contracts, Tree-Structured Messages & Multiplexed SSE
+All HTTP payloads, responses, and streaming frames MUST be validated at runtime against shared
+Zod schemas exported from `@app/contracts`:
+- Messages MUST be modeled as a tree (`id`, `parent_id`, `sessions.active_leaf_id`) using the
+  5-channel `MessagePart[]` union (`text`, `reasoning`, `tool`, `canvas_patch`, `attachment`).
+- Normal continuation on the active branch MUST reuse `codex_thread_id`; editing/resending,
+  regenerating, or switching branches MUST start a new thread with filtered branch history
+  (`user` text and `assistant` `text` parts only, dropping verbose `reasoning`).
+- `POST /api/sessions/:id/chat` MUST enforce a per-session turn lock (returning HTTP `409` with
+  `ERR_CHAT_TURN_IN_PROGRESS` on concurrent turns) and stream `text/event-stream` frames
+  validated by `SSEEventSchema` (`status`, `reasoning`, `delta`, `tool_call`, `tool_result`,
+  `canvas_patch`, `done`, `error`).
+- On abort or client disconnect, any non-empty accumulated response parts MUST be persisted and
+  `sessions.active_leaf_id` MUST be updated before releasing the turn lock.
+Rationale: Eliminates frontend/backend contract drift, preserves non-destructive conversation
+history, and guarantees resilient real-time streaming.
 
-### IV. Clean Layering & Plugin Extensibility
-Backend responsibilities MUST respect strict module boundaries:
-- `backend/app/services/llm_router.py` MUST ONLY handle LiteLLM routing, model-name mapping,
-  credential resolution, and connectivity testing.
-- `backend/app/services/chat_service.py` MUST own conversation context assembly, message
-  truncation/regeneration, SSE streaming orchestration, persistence, and the future V2 tool loop.
-- `backend/app/plugins/` MUST remain reserved as the V2 adapter layer unifying OpenAPI Actions,
-  MCP servers, and local Python tools under a common `ToolAdapter` interface.
-Rationale: Keeps V1 concise while allowing V2 Agent capabilities to plug in without rewriting core
-chat or provider logic.
+### IV. Security, Privacy & Secret Hygiene (NON-NEGOTIABLE)
+Local-first security and privacy rules MUST be enforced and covered by immutable
+`*.security.test.ts` suites:
+- The HTTP server MUST bind to `127.0.0.1` by default.
+- API keys MUST support `env:ENV_VAR_NAME` resolution at runtime, MUST always be masked (or
+  returned as `env:VAR`) in read APIs, and MUST NOT be overwritten when an update sends an empty
+  string or omits `api_key`.
+- Custom model endpoints MUST be injected via Codex runtime options and subprocess environment
+  variables (`CODEX_CUSTOM_API_KEY`); code MUST NEVER read or mutate `~/.codex/config.toml`.
+- `GET /api/codex/status` MUST NEVER expose user email addresses or personal account IDs.
+- File access APIs MUST normalize paths and enforce root-boundary checks, returning
+  `ERR_CORE_PATH_TRAVERSAL` on any escape attempt.
+- Feature errors MUST use domain-prefixed error codes (`ERR_CORE_*`, `ERR_CHAT_*`, `ERR_CODEX_*`,
+  etc.) and pass through `turnId` in structured JSON logs.
+Rationale: Protects credentials, user privacy, and the local filesystem in a single-user tool.
 
-### V. Local-First Simplicity & Spec-Driven Verification
-All persistent state MUST live in a local SQLite database (`backend/data/app.db`) whose directory
-and schema are auto-created on application startup, enabling 100% local/offline operation with
-Ollama.
-- Every new feature MUST follow Spec-Driven Development: document specifications, data models,
-  and API contracts before writing implementation code.
-- Start with the simplest working V1 MVP; defer V2 plugins and V3 multimodal/RAG/sandbox until
-  explicitly scoped.
+### V. Automated Quality Gates, Self-Debugging & Spec-Driven Delivery
+Every change MUST follow Spec-Driven Development (`spec.md` → `plan.md` → `tasks.md` →
+implementation) and pass automated verification before completion:
+- Every code change MUST pass `pnpm verify` (ESLint architecture/line-limit checks →
+  `tsc --noEmit` → Vitest unit/integration tests) with zero errors.
+- Any frontend change MUST pass `pnpm --filter @app/web build` with zero TypeScript or bundler
+  errors.
+- Runtime diagnostics MUST write structured JSONL records containing `turnId` and error codes to
+  `apps/server/data/logs/dev.jsonl` in development mode.
+- Bug fixes MUST prefer TDD (reproduce with a failing test, apply the minimal patch, re-run
+  `pnpm verify`). After 3 failed fix attempts on the same error, agents MUST halt and escalate
+  with root-cause analysis rather than bypassing gates with `eslint-disable`, `@ts-ignore`,
+  `any`, or `as unknown as`.
+Rationale: Ensures high reliability, rapid fault isolation, and clean architectural hygiene.
 
 ## Technical Constraints & Stack
 
-- **Backend**: Python 3.11+, FastAPI, Uvicorn, aiosqlite, Pydantic v2, LiteLLM, httpx, pytest,
-  pytest-asyncio.
-- **Frontend**: React 18+, TypeScript, Vite, Tailwind CSS, lucide-react, react-markdown,
-  remark-gfm, rehype-highlight.
-- **Database**: Local SQLite (`backend/data/app.db`).
-- **Dev Proxy**: Frontend Vite dev server MUST proxy `/api` to `http://127.0.0.1:8000`.
+- **Runtime & Package Manager**: Node.js 22+, TypeScript 5+ (`strict: true`), pnpm workspace.
+- **Shared Contracts (`packages/contracts`)**: Zod v3, TypeScript ESM (`NodeNext`).
+- **Backend (`apps/server`)**: Fastify v5, `@fastify/cors`, `@fastify/multipart`,
+  `better-sqlite3`, Drizzle ORM, `@openai/codex-sdk`, Vitest, `tsx`.
+- **Frontend (`apps/web`)**: React 18+, TypeScript, Vite, Tailwind CSS v4, `lucide-react`,
+  `react-markdown`, `remark-gfm`, `rehype-highlight`, `zustand`, Vitest.
+- **Database**: Local SQLite (`apps/server/data/app.db`, `:memory:` in tests) with
+  `PRAGMA journal_mode = WAL;` and `PRAGMA foreign_keys = ON;`.
+- **Dev Proxy**: Frontend Vite dev server (`127.0.0.1:5173`) MUST proxy `/api` to
+  `http://127.0.0.1:8000`.
+- **Testability**: Key frontend interactive controls MUST carry stable `data-testid` attributes.
 
 ## Development Workflow & Quality Gates
 
-- All backend changes MUST pass the full `pytest` suite (with LiteLLM mocked for deterministic
-  unit/integration tests).
-- All frontend changes MUST pass `npm run build` with zero TypeScript or bundler errors.
-- API contracts and database schemas MUST stay synchronized with feature specs under `specs/`
-  and design documents under `docs/`.
+- Execute work in phases: Phase 0 (Monorepo bootstrap, core DB, HTTP factory, quality gates) →
+  Phase 1 (microkernel core loop, Codex/Mock engines, thin frontend shell, `dev.jsonl`) →
+  Phase 2 (Playwright E2E + isolated vertical feature slices).
+- Do not modify Core Lock files without explicit human confirmation.
+- No change may be declared complete without executing `pnpm verify` (and
+  `pnpm --filter @app/web build` for frontend edits) and reporting actual outputs.
+- Keep diffs minimal and avoid reformatting unrelated files.
 
 ## Governance
 
-This constitution supersedes ad-hoc practices across the repository. Any amendment requires
-updating `.specify/memory/constitution.md` with a semantic version bump (`MAJOR` for breaking
-principle removals/redefinitions, `MINOR` for new principles or material expansions, `PATCH` for
-clarifications) and verifying alignment with `AGENTS.md`. All feature specs, plans, and
-implementations MUST be checked for compliance before completion.
+This constitution supersedes ad-hoc practices across the repository and aligns with `AGENTS.md`.
+Any amendment requires updating `.specify/memory/constitution.md` with a semantic version bump
+(`MAJOR` for backward-incompatible principle removals or redefinitions, `MINOR` for new
+principles or material expansions, `PATCH` for clarifications/wording fixes). All feature specs,
+plans, tasks, and implementations MUST be verified for compliance before completion.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-18
+**Version**: 2.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2027-01-01
