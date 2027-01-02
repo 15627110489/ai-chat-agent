@@ -4,13 +4,12 @@ import { apiClient } from './core/api/client';
 import { streamChat } from './core/api/sseClient';
 import { AppHeader } from './core/components/AppHeader';
 import { ChatComposer } from './core/components/ChatComposer';
-import type { CanvasArtifact } from './core/components/MessageBubble';
 import { MessageList } from './core/components/MessageList';
 import { SettingsModal } from './core/components/SettingsModal';
-import { WorkbenchShell } from './core/components/WorkbenchShell';
 import { findLatestDescendant } from './core/store/messageTree';
 import { useChatCoreStore } from './core/store/useChatCoreStore';
 import { applyTheme, getInitialTheme, toggleTheme, type ThemeMode } from './core/styles/theme';
+import { CanvasRightRail, useCanvasStore } from './features/canvas';
 import {
   effortToDefaultTier,
   registerComposerSlots,
@@ -40,6 +39,9 @@ export function App() {
   const sidebarCollapsed = useSidebarStore((s) => s.collapsed);
   const toggleSidebar = useSidebarStore((s) => s.toggleCollapsed);
   const setSidebarCollapsed = useSidebarStore((s) => s.setCollapsed);
+  const canvasOpen = useCanvasStore((s) => s.open);
+  const openArtifact = useCanvasStore((s) => s.openArtifact);
+  const toggleCanvasOpen = useCanvasStore((s) => s.toggleOpen);
   const reasoningTier = useComposerStore((s) => s.reasoningTier);
   const setReasoningTier = useComposerStore((s) => s.setReasoningTier);
   const slash = useSlashComposer();
@@ -52,8 +54,6 @@ export function App() {
   const [thinkLonger, setThinkLonger] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [workbenchOpen, setWorkbenchOpen] = useState(false);
-  const [activeArtifact, setActiveArtifact] = useState<CanvasArtifact | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const abortRef = useRef<AbortController | null>(null);
 
@@ -63,14 +63,14 @@ export function App() {
 
   useEffect(() => {
     const handleResize = () => {
-      if (workbenchOpen && window.innerWidth < 1040) {
+      if (canvasOpen && window.innerWidth < 1040) {
         setSidebarCollapsed(true);
       }
     };
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [setSidebarCollapsed, workbenchOpen]);
+  }, [canvasOpen, setSidebarCollapsed]);
 
   const refreshSessions = useCallback(async () => {
     const list = await apiClient.listSessions();
@@ -158,14 +158,13 @@ export function App() {
           onEvent: (event) => {
             applyStreamEvent(event);
             if (event.type === 'canvas_patch') {
-              setActiveArtifact({
+              openArtifact({
                 artifactId: event.artifact_id,
                 title: event.title,
                 language: event.language,
                 operation: event.operation,
                 content: event.content,
               });
-              setWorkbenchOpen(true);
             }
             if (event.type === 'error') {
               errorMessage = `${event.code}: ${event.message}`;
@@ -244,7 +243,7 @@ export function App() {
           onExpandSidebar={toggleSidebar}
           onNewSession={() => void handleNewSession()}
           onToggleTheme={() => setTheme((prev) => toggleTheme(prev))}
-          onToggleWorkbench={() => setWorkbenchOpen((prev) => !prev)}
+          onToggleWorkbench={toggleCanvasOpen}
         />
 
         <MessageList
@@ -262,10 +261,7 @@ export function App() {
           onRegenerate={(userMessageId) =>
             void runTurn({ parentMessageId: userMessageId, branchMode: true })
           }
-          onOpenCanvas={(artifact) => {
-            setActiveArtifact(artifact);
-            setWorkbenchOpen(true);
-          }}
+          onOpenCanvas={(artifact) => openArtifact(artifact)}
         />
 
         <ChatComposer
@@ -295,11 +291,7 @@ export function App() {
         />
       </main>
 
-      <WorkbenchShell
-        open={workbenchOpen}
-        artifact={activeArtifact}
-        onClose={() => setWorkbenchOpen(false)}
-      />
+      <CanvasRightRail />
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>

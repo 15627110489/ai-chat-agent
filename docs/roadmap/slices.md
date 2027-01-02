@@ -10,8 +10,8 @@
 | **S02** | `sidebar-modes` | ✅ (`447eecb`) 侧边栏 `ChatGPT` / `Codex` 模式切换胶囊、`Pinned` / `Projects` / `Recent` 分组与折叠态 | `apps/web/src/features/sidebar/`、`packages/contracts/src/features/sidebar.ts` | 列表项 `34px` 单行截断、`sidebar-mode-*` 切换无报错 |
 | **S03** | `composer-slider` | ✅ (`1d7d689`) 5 档离散推理强度滑块（`Instant`→`Pro`）+ Temporary Chat 虚线提示条 + 中文输入法防误触 | `apps/web/src/features/composer/` | 键盘左右键可调，`isComposing` 按 Enter 不误发 |
 | **S04** | `slash-tools` | ✅ (`84d945f`) 输入 `/` 弹出工具菜单（`/Search`、`/DeepResearch`、`/Image`、`/Plan`）并插入内联标签 | `apps/web/src/features/slash-tools/` | 上下键选中、`Esc` 关闭、`slash-menu` 锚定不溢出 |
-| **S05** | `stream-scroll` | ✅ 流式吸底与手动上滚立即打断（阈值 `48px`）+ 圆形回到底部按钮 + 推理耗时 `tabular-nums` | `apps/web/src/features/chat-stream/` | `/mock-reasoning` 滚动不抢条，回底按钮可点击 |
-| **S06** | `canvas-diff` | 右侧协作栏可拖拽分割线、Canvas 代码预览与 Codex Split Diff（红绿 Diff Token） | `apps/web/src/features/canvas/` | `/mock-canvas` 打开右栏，`960×640` 自动收起侧边栏 |
+| **S05** | `stream-scroll` | ✅ (`8b9a1bd`) 流式吸底与手动上滚立即打断（阈值 `48px`）+ 圆形回到底部按钮 + 推理耗时 `tabular-nums` | `apps/web/src/features/chat-stream/` | `/mock-reasoning` 滚动不抢条，回底按钮可点击 |
+| **S06** | `canvas-diff` | ✅ 右侧协作栏可拖拽分割线、Canvas 代码预览与 Codex Split Diff（红绿 Diff Token） | `apps/web/src/features/canvas/` | `/mock-canvas` 打开右栏，`960×640` 自动收起侧边栏 |
 | **S07** | `projects` | Projects 项目分组与隔离上下文指令/附件管理 | `apps/server/src/features/projects/`、`apps/web/src/features/projects/` | 跨项目上下文不串流，后端含内存 SQLite 单测 |
 | **S08** | `memory` | Memory 摘要管理面板（查看/编辑/删除持久记忆 + Temporary Chat 跳过记忆） | `apps/server/src/features/memory/`、`apps/web/src/features/memory/` | 临时对话不落盘记忆，Vitest 覆盖 CRUD 与隔离 |
 | **S09** | `mcp-plugins` | MCP Server 配置与状态面板、工具调用审批卡片与高危操作二次确认 | `apps/server/src/features/mcp/`、`apps/web/src/features/mcp/` | `/mock-tools` 卡片折叠/展开与审批流单测通过 |
