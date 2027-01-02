@@ -14,5 +14,5 @@
 | **S06** | `canvas-diff` | ✅ 右侧协作栏可拖拽分割线、Canvas 代码预览与 Codex Split Diff（红绿 Diff Token） | `apps/web/src/features/canvas/` | `/mock-canvas` 打开右栏，`960×640` 自动收起侧边栏 |
 | **S07** | `projects` | ✅ Projects 项目分组、工作区绑定、防越界文件树与隔离上下文指令 | `apps/server/src/features/projects/`、`apps/web/src/features/projects/` | 跨项目上下文不串流，后端含内存 SQLite 单测 |
 | **S08** | `memory` | ✅ Memory 摘要管理面板（查看/编辑/删除持久记忆 + Temporary Chat 跳过记忆） | `apps/server/src/features/memory/`、`apps/web/src/features/memory/` | 临时对话不落盘记忆，Vitest 覆盖 CRUD 与隔离 |
-| **S09** | `mcp-plugins` | MCP Server 配置与状态面板、工具调用审批卡片与高危操作二次确认 | `apps/server/src/features/mcp/`、`apps/web/src/features/mcp/` | `/mock-tools` 卡片折叠/展开与审批流单测通过 |
+| **S09** | `mcp-plugins` | ✅ MCP Server 配置与状态面板、工具调用审批卡片与高危操作二次确认 | `apps/server/src/features/mcp/`、`apps/web/src/features/mcp/` | `/mock-tools` 卡片折叠/展开与审批流单测通过 |
 | **S10** | `electron-desktop` | 新增 `apps/desktop`（Electron 无边框窗口、交通灯避让、`Option+Space` Quick Chat 悬浮窗与 Appshots 截窗） | `apps/desktop/`、`packages/contracts/src/core/desktop.ts`（走 RFC） | `contextBridge` 严禁暴露 Node 原语，悬浮窗可一键转主窗 |

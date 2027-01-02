@@ -6,7 +6,7 @@ import type {
 } from '@app/contracts';
 import { ErrorCode, SSEEventSchema } from '@app/contracts';
 import type { ContextPipeline } from '../context/pipeline.js';
-import type { AgentEngine } from '../engine/types.js';
+import type { AgentEngine, EngineMcpServerConfig } from '../engine/types.js';
 import type { TurnLockManager } from '../engine/turnLock.js';
 import type { TurnEventBus } from '../events/turnBus.js';
 import type { DevLogger } from '../http/devLogger.js';
@@ -27,6 +27,7 @@ export interface ChatServiceDeps {
   attachments: AttachmentsService;
   logger: DevLogger;
   resolveWorkingDirectory?: (projectId: string | null) => string;
+  getMcpServers?: () => EngineMcpServerConfig[];
 }
 
 export class ChatService {
@@ -186,7 +187,7 @@ export class ChatService {
               ? session.reasoningEffort
               : 'low'),
           providerConfig,
-          mcpServers: [],
+          mcpServers: this.deps.getMcpServers?.() ?? [],
         },
         controller.signal,
       );

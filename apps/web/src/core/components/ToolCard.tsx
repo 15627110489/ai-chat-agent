@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, ChevronRight, Loader2, Terminal, XCircle } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight, Loader2, ShieldAlert, Terminal, XCircle } from 'lucide-react';
 import { useState } from 'react';
 
 interface ToolCardProps {
@@ -6,10 +6,28 @@ interface ToolCardProps {
   args: Record<string, unknown>;
   output?: string;
   status: 'running' | 'completed' | 'error';
+  riskLevel?: 'low' | 'medium' | 'high';
+  approvalState?: 'pending' | 'approved' | 'rejected';
+  onApprove?: () => void;
+  onReject?: () => void;
 }
 
-export function ToolCard({ name, args, output, status }: ToolCardProps) {
+const HIGH_RISK_RE = /(delete|remove|drop|rm|destroy|exec|shell|sudo|push|deploy|write_file|format)/i;
+
+export function ToolCard({
+  name,
+  args,
+  output,
+  status,
+  riskLevel,
+  approvalState,
+  onApprove,
+  onReject,
+}: ToolCardProps) {
   const [open, setOpen] = useState(false);
+  const [localDecision, setLocalDecision] = useState<'pending' | 'approved' | 'rejected'>('pending');
+  const effectiveRisk = riskLevel ?? (HIGH_RISK_RE.test(name) ? 'high' : 'low');
+  const effectiveDecision = approvalState ?? localDecision;
 
   return (
     <div
@@ -23,6 +41,19 @@ export function ToolCard({ name, args, output, status }: ToolCardProps) {
       >
         <Terminal className="h-3.5 w-3.5 text-[var(--status-info)]" />
         <span className="font-mono">{name}</span>
+        {effectiveRisk === 'high' ? (
+          <span
+            data-testid="tool-risk-badge"
+            className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] bg-[var(--diff-del-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--diff-del-text)]"
+          >
+            <ShieldAlert className="h-3 w-3" />
+            <span>高风险</span>
+          </span>
+        ) : effectiveRisk === 'medium' ? (
+          <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-active)] px-1.5 py-0.5 text-[10px] text-[var(--status-warning)]">
+            中风险
+          </span>
+        ) : null}
         {status === 'running' ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--status-info)]" />
         ) : null}
@@ -36,6 +67,41 @@ export function ToolCard({ name, args, output, status }: ToolCardProps) {
           {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         </span>
       </button>
+      {effectiveRisk === 'high' && (onApprove || onReject || status === 'running') ? (
+        <div className="flex items-center gap-2 border-t border-[var(--border-subtle)] bg-[var(--diff-del-bg)] px-3 py-1.5 text-xs">
+          {effectiveDecision === 'pending' ? (
+            <>
+              <span className="text-[var(--diff-del-text)]">高危操作需要二次确认</span>
+              <button
+                type="button"
+                data-testid="tool-approve-btn"
+                onClick={() => {
+                  setLocalDecision('approved');
+                  onApprove?.();
+                }}
+                className="ml-auto rounded-[var(--radius-xs)] bg-[var(--accent-primary)] px-2 py-0.5 text-[11px] text-[var(--text-inverse)]"
+              >
+                确认执行
+              </button>
+              <button
+                type="button"
+                data-testid="tool-reject-btn"
+                onClick={() => {
+                  setLocalDecision('rejected');
+                  onReject?.();
+                }}
+                className="rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]"
+              >
+                拒绝
+              </button>
+            </>
+          ) : (
+            <span className="text-[var(--text-secondary)]">
+              {effectiveDecision === 'approved' ? '已确认允许执行' : '已拒绝执行'}
+            </span>
+          )}
+        </div>
+      ) : null}
       {open ? (
         <div className="space-y-2 border-t border-[var(--border-subtle)] px-3 py-2 text-xs">
           <div>

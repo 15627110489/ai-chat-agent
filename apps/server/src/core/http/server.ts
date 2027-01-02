@@ -17,6 +17,7 @@ import { ChatService } from '../services/chatService.js';
 import { ProvidersService } from '../services/providersService.js';
 import { SessionsService } from '../services/sessionsService.js';
 import { SettingsService } from '../services/settingsService.js';
+import { registerMcpFeature } from '../../features/mcp/index.js';
 import { registerMemoryFeature } from '../../features/memory/index.js';
 import { registerProjectsFeature } from '../../features/projects/index.js';
 import { DevLogger, registerDevLogRoute } from './devLogger.js';
@@ -100,6 +101,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
 
   const projectsService = registerProjectsFeature(app, options.db, contextPipeline);
   registerMemoryFeature(app, options.db, contextPipeline);
+  const mcpService = registerMcpFeature(app, options.db);
 
   const chatService = new ChatService({
     engine: options.engine,
@@ -111,6 +113,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     attachments: attachmentsService,
     logger,
     resolveWorkingDirectory: (projectId) => projectsService.resolveWorkingDirectory(projectId),
+    getMcpServers: () => mcpService.getEnabledEngineConfigs(),
   });
 
   app.setErrorHandler(handleFastifyError);

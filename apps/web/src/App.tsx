@@ -17,6 +17,7 @@ import {
   tierToReasoningEffort,
   useComposerStore,
 } from './features/composer';
+import { registerMcpSlots } from './features/mcp';
 import { registerMemorySlots } from './features/memory';
 import { ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
 import { DesktopSidebar, useSidebarStore } from './features/sidebar';
@@ -25,6 +26,7 @@ import { ScrollToBottomButton, SlashToolMenu, SlashToolTags, SlashTriggerButton,
 registerComposerSlots();
 registerProjectsSlots();
 registerMemorySlots();
+registerMcpSlots();
 
 export function App() {
   const {
