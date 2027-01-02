@@ -19,6 +19,7 @@ import {
   useComposerStore,
 } from './features/composer';
 import { DesktopSidebar, useSidebarStore } from './features/sidebar';
+import { ScrollToBottomButton, SlashToolMenu, SlashToolTags, SlashTriggerButton, useSlashComposer } from './features/slash-tools';
 
 registerComposerSlots();
 
@@ -41,6 +42,7 @@ export function App() {
   const setSidebarCollapsed = useSidebarStore((s) => s.setCollapsed);
   const reasoningTier = useComposerStore((s) => s.reasoningTier);
   const setReasoningTier = useComposerStore((s) => s.setReasoningTier);
+  const slash = useSlashComposer();
 
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [engineMode, setEngineMode] = useState('codex');
@@ -132,6 +134,8 @@ export function App() {
     abortRef.current = controller;
     startStreaming();
     setAttachments([]);
+    const activeSkills = [...slash.selectedTools];
+    slash.clearTools();
 
     let errorMessage: string | null = null;
     try {
@@ -144,7 +148,7 @@ export function App() {
           attachment_ids: attachmentIds,
           sandbox_mode: sandboxMode,
           reasoning_effort: tierToReasoningEffort(reasoningTier),
-          active_skills: [],
+          active_skills: activeSkills,
           study_mode: studyMode,
           canvas_mode: canvasMode,
           think_longer: thinkLonger || reasoningTier === 'extra_high' || reasoningTier === 'pro',
@@ -250,6 +254,7 @@ export function App() {
           streamingParts={streaming.parts}
           statusMessage={streaming.statusMessage}
           streamError={streaming.error}
+          renderScrollToBottom={(onClick) => <ScrollToBottomButton onClick={onClick} />}
           onSelectBranch={(id) => void handleSelectBranch(id)}
           onEditResend={(parentId, text) =>
             void runTurn({ content: text, parentMessageId: parentId, branchMode: true })
@@ -270,7 +275,13 @@ export function App() {
           canvasMode={canvasMode}
           thinkLonger={thinkLonger}
           attachments={attachments}
+          value={slash.draftText}
+          onValueChange={slash.setDraftText}
+          onBeforeKeyDown={slash.handleBeforeKeyDown}
           topBanner={<TempChatBanner />}
+          inlineTags={<SlashToolTags selectedTools={slash.selectedTools} onRemove={slash.removeTool} />}
+          popover={slash.isMenuVisible ? <SlashToolMenu tools={slash.filteredTools} highlightedIndex={slash.highlightedIndex} onHighlight={slash.setHighlightedIndex} onSelect={slash.selectTool} /> : null}
+          slashTrigger={<SlashTriggerButton active={slash.isMenuVisible} onClick={slash.toggleManualOpen} />}
           onChangeSandbox={setSandboxMode}
           onToggleMode={(mode) => {
             if (mode === 'study') setStudyMode((v) => !v);

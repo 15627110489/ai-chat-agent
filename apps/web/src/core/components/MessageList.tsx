@@ -1,8 +1,10 @@
 import type { Message, MessagePart } from '@app/contracts';
 import { Loader2 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getActiveBranchPath, getSiblingInfo } from '../store/messageTree';
 import { MessageBubble, MessagePartView, type CanvasArtifact } from './MessageBubble';
+
+const SCROLL_LOCK_PX = 48;
 
 interface MessageListProps {
   messages: Message[];
@@ -11,6 +13,7 @@ interface MessageListProps {
   streamingParts: MessagePart[];
   statusMessage: string;
   streamError: string | null;
+  renderScrollToBottom?: (onClick: () => void) => ReactNode;
   onSelectBranch: (targetMessageId: string) => void;
   onEditResend: (parentId: string | null, newContent: string) => void;
   onRegenerate: (userMessageId: string) => void;
@@ -24,17 +27,43 @@ export function MessageList({
   streamingParts,
   statusMessage,
   streamError,
+  renderScrollToBottom,
   onSelectBranch,
   onEditResend,
   onRegenerate,
   onOpenCanvas,
 }: MessageListProps) {
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [autoScroll, setAutoScroll] = useState(true);
   const branchMessages = getActiveBranchPath(messages, activeLeafId);
 
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) {
+      return;
+    }
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setAutoScroll(distance <= SCROLL_LOCK_PX);
+  };
+
+  const scrollToBottom = () => {
+    const el = scrollRef.current;
+    if (!el) {
+      return;
+    }
+    setAutoScroll(true);
+    el.scrollTop = el.scrollHeight;
+  };
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [branchMessages.length, streamingParts.length, isStreaming]);
+    if (!autoScroll) {
+      return;
+    }
+    const el = scrollRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [autoScroll, branchMessages.length, streamingParts.length, isStreaming]);
 
   if (branchMessages.length === 0 && !isStreaming) {
     return (
@@ -65,43 +94,47 @@ export function MessageList({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-6">
-      <div className="mx-auto flex max-w-3xl flex-col gap-5">
-        {branchMessages.map((msg) => (
-          <MessageBubble
-            key={msg.id}
-            message={msg}
-            siblings={getSiblingInfo(messages, msg)}
-            disabled={isStreaming}
-            onSelectBranch={onSelectBranch}
-            onEditResend={onEditResend}
-            onRegenerate={onRegenerate}
-            onOpenCanvas={onOpenCanvas}
-          />
-        ))}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 py-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-5">
+          {branchMessages.map((msg) => (
+            <MessageBubble
+              key={msg.id}
+              message={msg}
+              siblings={getSiblingInfo(messages, msg)}
+              disabled={isStreaming}
+              onSelectBranch={onSelectBranch}
+              onEditResend={onEditResend}
+              onRegenerate={onRegenerate}
+              onOpenCanvas={onOpenCanvas}
+            />
+          ))}
 
-        {isStreaming ? (
-          <div data-testid="streaming-bubble" className="flex flex-col gap-1">
-            {streamingParts.map((part, idx) => (
-              <MessagePartView key={idx} part={part} onOpenCanvas={onOpenCanvas} />
-            ))}
-            {streamingParts.length === 0 ? (
-              <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>{statusMessage || '正在思考…'}</span>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+          {isStreaming ? (
+            <div data-testid="streaming-bubble" className="flex flex-col gap-1">
+              {streamingParts.map((part, idx) => (
+                <MessagePartView key={idx} part={part} onOpenCanvas={onOpenCanvas} />
+              ))}
+              {streamingParts.length === 0 ? (
+                <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{statusMessage || '正在思考…'}</span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
-        {streamError ? (
-          <div className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--diff-del-bg)] px-3 py-2 text-xs text-[var(--diff-del-text)]">
-            {streamError}
-          </div>
-        ) : null}
-
-        <div ref={bottomRef} />
+          {streamError ? (
+            <div className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--diff-del-bg)] px-3 py-2 text-xs text-[var(--diff-del-text)]">
+              {streamError}
+            </div>
+          ) : null}
+        </div>
       </div>
+
+      {!autoScroll && branchMessages.length > 0 && renderScrollToBottom
+        ? renderScrollToBottom(scrollToBottom)
+        : null}
     </div>
   );
 }

@@ -10,7 +10,13 @@ interface ChatComposerProps {
   canvasMode: boolean;
   thinkLonger: boolean;
   attachments: Attachment[];
+  value?: string;
+  onValueChange?: (next: string) => void;
+  onBeforeKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
   topBanner?: ReactNode;
+  inlineTags?: ReactNode;
+  popover?: ReactNode;
+  slashTrigger?: ReactNode;
   onChangeSandbox: (mode: SandboxMode) => void;
   onToggleMode: (mode: 'study' | 'canvas' | 'think') => void;
   onUploadFile: (file: File) => void;
@@ -26,7 +32,13 @@ export function ChatComposer({
   canvasMode,
   thinkLonger,
   attachments,
+  value,
+  onValueChange,
+  onBeforeKeyDown,
   topBanner,
+  inlineTags,
+  popover,
+  slashTrigger,
   onChangeSandbox,
   onToggleMode,
   onUploadFile,
@@ -34,9 +46,18 @@ export function ChatComposer({
   onSend,
   onStop,
 }: ChatComposerProps) {
-  const [text, setText] = useState('');
+  const [internalText, setInternalText] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const toolbarSlots = slotRegistry.getAll('input-toolbar');
+
+  const text = value !== undefined ? value : internalText;
+  const setText = (next: string) => {
+    if (onValueChange) {
+      onValueChange(next);
+    } else {
+      setInternalText(next);
+    }
+  };
 
   const submit = () => {
     const trimmed = text.trim();
@@ -48,8 +69,10 @@ export function ChatComposer({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    const native = event.nativeEvent;
-    if (native.isComposing || event.keyCode === 229) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
+    if (onBeforeKeyDown?.(event)) {
       return;
     }
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -68,7 +91,9 @@ export function ChatComposer({
   return (
     <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-3">
       {topBanner}
-      <div className="mx-auto max-w-3xl rounded-[var(--radius-composer)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 focus-within:border-[var(--border-strong)]">
+      <div className="relative mx-auto max-w-3xl rounded-[var(--radius-composer)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 focus-within:border-[var(--border-strong)]">
+        {popover}
+        {inlineTags}
         {attachments.length > 0 ? (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {attachments.map((att) => (
@@ -92,7 +117,7 @@ export function ChatComposer({
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
           rows={2}
-          placeholder="输入消息…（Enter 发送，Shift+Enter 换行）"
+          placeholder="输入消息…（输入 / 打开工具，Enter 发送，Shift+Enter 换行）"
           className="w-full resize-none bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] outline-none"
         />
 
@@ -118,6 +143,8 @@ export function ChatComposer({
           >
             <Paperclip className="h-3.5 w-3.5" />
           </button>
+
+          {slashTrigger}
 
           <select
             data-testid="sandbox-select"
