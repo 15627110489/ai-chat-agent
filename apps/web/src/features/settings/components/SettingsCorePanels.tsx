@@ -47,6 +47,7 @@ export function GeneralSettingsPanel({
         >
           <option value="read_only">只读沙盒</option>
           <option value="workspace_write">工作区可写</option>
+          <option value="danger_full_access">完全访问</option>
         </select>
       </div>
 

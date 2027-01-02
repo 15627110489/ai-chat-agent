@@ -1,5 +1,6 @@
 export { ReasoningEffortPopover } from './components/ReasoningEffortPopover';
 export { ReasoningSlider } from './components/ReasoningSlider';
+export { SANDBOX_TIER_OPTIONS, SandboxTierMenu } from './components/SandboxTierMenu';
 export { TempChatBanner } from './components/TempChatBanner';
 export { TempChatToggle } from './components/TempChatToggle';
 export {

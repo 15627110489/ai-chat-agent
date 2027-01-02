@@ -169,6 +169,14 @@ export class ChatService {
     const resolvedModel =
       request.model ?? session.model ?? (this.deps.mode === 'mock' ? 'mock-default' : null);
 
+    const effectiveSandbox =
+      request.sandbox_mode ??
+      (session.sandboxMode === 'danger_full_access'
+        ? 'danger_full_access'
+        : session.sandboxMode === 'workspace_write'
+          ? 'workspace_write'
+          : 'read_only');
+
     try {
       const turnStream = this.deps.engine.runTurn(
         {
@@ -182,9 +190,7 @@ export class ChatService {
           historyForNewThread,
           workingDirectory: this.deps.resolveWorkingDirectory?.(session.projectId) ?? process.cwd(),
           model: resolvedModel ?? undefined,
-          sandboxMode:
-            request.sandbox_mode ??
-            (session.sandboxMode === 'workspace_write' ? 'workspace_write' : 'read_only'),
+          sandboxMode: effectiveSandbox,
           reasoningEffort:
             request.reasoning_effort ??
             (session.reasoningEffort === 'medium' || session.reasoningEffort === 'high'
@@ -284,7 +290,7 @@ export class ChatService {
         turnId,
         sessionId,
         code: emittedError ? ErrorCode.CODEX_TURN_FAILED : undefined,
-        message: controller.signal.aborted ? 'Turn aborted' : emittedError ? 'Turn failed' : 'Turn completed',
+        message: `${controller.signal.aborted ? 'Turn aborted' : emittedError ? 'Turn failed' : 'Turn completed'} (sandbox=${effectiveSandbox})`,
         durationMs: Date.now() - startedAt,
       });
 

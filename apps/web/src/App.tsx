@@ -13,6 +13,7 @@ import {
   effortToDefaultTier,
   ReasoningEffortPopover,
   registerComposerSlots,
+  SandboxTierMenu,
   TempChatBanner,
   TempChatToggle,
   tierToReasoningEffort,
@@ -22,7 +23,7 @@ import { captureDesktopScreenshotFile, DesktopTitleBar, useNavHistoryStore } fro
 import { registerMcpSlots, useMcpStore } from './features/mcp';
 import { registerMemorySlots } from './features/memory';
 import { MentionChips, MentionMenu, stripTrailingMention, useMentionCandidates, useMentionsStore } from './features/mentions';
-import { projectsApi, ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
+import { ProjectEmptyState, projectsApi, ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
 import { SettingsPage } from './features/settings';
 import { DesktopSidebar, useSidebarStore } from './features/sidebar';
 import {
@@ -182,6 +183,7 @@ export function App() {
         ) : null
       }
       plusButtonSlot={<PlusActionMenu mcpServers={mcpServers} onUploadFile={(file) => void ws.uploadFile(file)} onCaptureScreenshot={handleCaptureScreenshot} onSelectSkill={(id) => slash.selectTool(id)} />}
+      sandboxSlot={<SandboxTierMenu mode={ws.sandboxMode} onChange={ws.setSandboxMode} />}
       slashTrigger={<SlashTriggerButton active={slash.isMenuVisible} onClick={slash.toggleManualOpen} />}
       reasoningSlot={<ReasoningEffortPopover />}
       onChangeSandbox={ws.setSandboxMode}
@@ -249,9 +251,17 @@ export function App() {
 
         {isEmpty ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center pb-12">
-            <h1 className="mb-6 text-[25px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-              有什么可以帮你的？
-            </h1>
+            <ProjectEmptyState
+              activeProject={projects.find((p) => p.id === activeProjectId) ?? null}
+              projects={projects}
+              recentSessions={ws.sessions}
+              onSelectSession={(id) => void ws.loadSession(id)}
+              onSelectProject={(id) => {
+                setActiveProjectId(id);
+                if (ws.currentSessionId) void apiClient.updateSession(ws.currentSessionId, { project_id: id }).then(() => ws.refreshSessions());
+              }}
+              onOpenCreateProject={() => setProjectsModalOpen(true)}
+            />
             {composerElement}
           </div>
         ) : (

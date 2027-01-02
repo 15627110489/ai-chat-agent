@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatProjectEmptyHeading } from './components/ProjectEmptyState';
 import { formatFileSize, getParentSubPath, useProjectsStore } from './store';
 
 describe('projects feature helpers and store', () => {
@@ -22,5 +23,10 @@ describe('projects feature helpers and store', () => {
     expect(useProjectsStore.getState().activeProjectId).toBe('proj_1');
     expect(useProjectsStore.getState().filesPath).toBe('');
     expect(useProjectsStore.getState().files).toEqual([]);
+  });
+
+  it('formats project empty state headings cleanly', () => {
+    expect(formatProjectEmptyHeading(null)).toBe('有什么可以帮你的？');
+    expect(formatProjectEmptyHeading('ai-chat-agent')).toBe('我们应该在 ai-chat-agent 中做些什么？');
   });
 });

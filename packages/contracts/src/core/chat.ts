@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MessageSchema } from './message.js';
 
-export const SandboxModeSchema = z.enum(['read_only', 'workspace_write']);
+export const SandboxModeSchema = z.enum(['read_only', 'workspace_write', 'danger_full_access']);
 export type SandboxMode = z.infer<typeof SandboxModeSchema>;
 
 export const ReasoningEffortSchema = z.enum(['low', 'medium', 'high']);

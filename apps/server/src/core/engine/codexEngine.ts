@@ -65,10 +65,22 @@ function buildCodexOptions(input: TurnInput): CodexOptions {
   };
 }
 
+export function mapSandboxMode(
+  mode: TurnInput['sandboxMode'],
+): 'read-only' | 'workspace-write' | 'danger-full-access' {
+  if (mode === 'danger_full_access') {
+    return 'danger-full-access';
+  }
+  if (mode === 'workspace_write') {
+    return 'workspace-write';
+  }
+  return 'read-only';
+}
+
 function buildThreadOptions(input: TurnInput): ThreadOptions {
   return {
     model: input.model,
-    sandboxMode: input.sandboxMode === 'workspace_write' ? 'workspace-write' : 'read-only',
+    sandboxMode: mapSandboxMode(input.sandboxMode),
     workingDirectory: input.workingDirectory,
     skipGitRepoCheck: true,
     modelReasoningEffort: input.reasoningEffort,

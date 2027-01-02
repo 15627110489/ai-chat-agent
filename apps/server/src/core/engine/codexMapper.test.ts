@@ -1,5 +1,6 @@
 import { ErrorCode } from '@app/contracts';
 import { describe, expect, it } from 'vitest';
+import { mapSandboxMode } from './codexEngine.js';
 import { createMapperState, mapCodexEventToSSE } from './codexMapper.js';
 
 describe('mapCodexEventToSSE', () => {
@@ -100,5 +101,11 @@ describe('mapCodexEventToSSE', () => {
         turn_id: 'turn_2',
       },
     ]);
+  });
+
+  it('maps all three SandboxMode values to Codex SDK sandboxMode options', () => {
+    expect(mapSandboxMode('read_only')).toBe('read-only');
+    expect(mapSandboxMode('workspace_write')).toBe('workspace-write');
+    expect(mapSandboxMode('danger_full_access')).toBe('danger-full-access');
   });
 });

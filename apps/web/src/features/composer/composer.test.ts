@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SANDBOX_TIER_OPTIONS } from './components/SandboxTierMenu';
 import {
   effortToDefaultTier,
   shouldSubmitOnKeyDown,
@@ -50,5 +51,13 @@ describe('composer slider logic & store', () => {
     const state = useComposerStore.getState();
     expect(state.reasoningTier).toBe('high');
     expect(state.temporaryChat).toBe(true);
+  });
+
+  it('exposes all three sandbox tiers including danger_full_access', () => {
+    expect(SANDBOX_TIER_OPTIONS.map((t) => t.mode)).toEqual([
+      'read_only',
+      'workspace_write',
+      'danger_full_access',
+    ]);
   });
 });
