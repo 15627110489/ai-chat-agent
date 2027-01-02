@@ -22,11 +22,29 @@ export function registerProjectsRoutes(app: FastifyInstance, service: ProjectsSe
     return reply.send({ ok: true });
   });
 
-  app.get<{ Params: { id: string }; Querystring: { path?: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { path?: string; query?: string; limit?: string } }>(
     '/api/projects/:id/files',
     async (request, reply) => {
+      if (typeof request.query.query === 'string') {
+        const limit = request.query.limit ? Number(request.query.limit) : 30;
+        return reply.send(
+          service.searchWorkspaceFiles(
+            request.params.id,
+            request.query.query,
+            Number.isFinite(limit) ? limit : 30,
+          ),
+        );
+      }
       const subPath = typeof request.query.path === 'string' ? request.query.path : '';
       return reply.send(service.listWorkspaceFiles(request.params.id, subPath));
+    },
+  );
+
+  app.get<{ Params: { id: string }; Querystring: { relPath?: string } }>(
+    '/api/projects/:id/file-content',
+    async (request, reply) => {
+      const relPath = typeof request.query.relPath === 'string' ? request.query.relPath : '';
+      return reply.send(service.readWorkspaceFileSnippet(request.params.id, relPath));
     },
   );
 }

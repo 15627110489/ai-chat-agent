@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from './core/api/client';
 import { AppHeader } from './core/components/AppHeader';
 import { ChatComposer } from './core/components/ChatComposer';
 import { MessageList } from './core/components/MessageList';
+import { StatusNoticeBanner } from './core/components/StatusNoticeBanner';
+import { buildMentionPromptPrefix } from './core/hooks/mentionPrompt';
 import { useChatWorkspace } from './core/hooks/useChatWorkspace';
 import { getActiveBranchPath } from './core/store/messageTree';
 import { applyTheme, getInitialTheme, toggleTheme, type ThemeMode } from './core/styles/theme';
@@ -16,18 +18,21 @@ import {
   tierToReasoningEffort,
   useComposerStore,
 } from './features/composer';
-import { DesktopTitleBar, useNavHistoryStore } from './features/desktop-chrome';
-import { registerMcpSlots } from './features/mcp';
+import { captureDesktopScreenshotFile, DesktopTitleBar, useNavHistoryStore } from './features/desktop-chrome';
+import { registerMcpSlots, useMcpStore } from './features/mcp';
 import { registerMemorySlots } from './features/memory';
-import { ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
+import { MentionChips, MentionMenu, stripTrailingMention, useMentionCandidates, useMentionsStore } from './features/mentions';
+import { projectsApi, ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
 import { SettingsPage } from './features/settings';
 import { DesktopSidebar, useSidebarStore } from './features/sidebar';
 import {
+  PlusActionMenu,
   ScrollToBottomButton,
   SlashToolMenu,
   SlashToolTags,
   SlashTriggerButton,
   useSlashComposer,
+  type SlashActionId,
 } from './features/slash-tools';
 
 registerComposerSlots();
@@ -48,19 +53,25 @@ export function App() {
   const selectedModel = useComposerStore((s) => s.selectedModel);
   const loadModels = useComposerStore((s) => s.loadModels);
   const projects = useProjectsStore((s) => s.projects);
+  const activeProjectId = useProjectsStore((s) => s.activeProjectId);
   const loadProjects = useProjectsStore((s) => s.loadProjects);
   const setProjectsModalOpen = useProjectsStore((s) => s.setModalOpen);
   const setActiveProjectId = useProjectsStore((s) => s.setActiveProjectId);
+  const mcpServers = useMcpStore((s) => s.servers);
+  const loadMcpServers = useMcpStore((s) => s.loadServers);
+  const { mentions, addMention, removeMention, clearMentions } = useMentionsStore();
   const pushHistory = useNavHistoryStore((s) => s.push);
   const slash = useSlashComposer();
 
   const [activeView, setActiveView] = useState<'workspace' | 'settings'>('workspace');
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
 
   const ws = useChatWorkspace({
     onInit: () => {
       void loadProjects();
       void loadModels();
+      void loadMcpServers();
     },
     onSessionLoaded: ({ projectId, reasoningEffort }) => {
       setReasoningTier(effortToDefaultTier(reasoningEffort));
@@ -105,6 +116,48 @@ export function App() {
     return () => window.removeEventListener('resize', handleResize);
   }, [canvasOpen, setSidebarCollapsed]);
 
+  const searchProjectFiles = useCallback(async (projectId: string, query: string) => {
+    const res = await projectsApi.searchFiles(projectId, query, 20);
+    return res.entries.map((e) => ({ name: e.name, path: e.path }));
+  }, []);
+
+  const { mentionQuery, mentionCandidates } = useMentionCandidates({
+    draftText: slash.draftText,
+    projectId: activeProjectId,
+    sessions: ws.sessions,
+    searchProjectFiles,
+  });
+
+  const handleSendWithMentions = async (rawText: string) => {
+    const prefix = await buildMentionPromptPrefix(
+      mentions,
+      activeProjectId,
+      (projectId, relPath) => projectsApi.readFileSnippet(projectId, relPath),
+    );
+    clearMentions();
+    const content = prefix ? `${prefix}\n\n${rawText}` : rawText;
+    await ws.runTurn({ content });
+  };
+
+  const handleSlashAction = (actionId: SlashActionId) => {
+    slash.setDraftText('');
+    if (actionId === 'mcp') setActiveView('settings');
+    else if (actionId === 'new_chat' || actionId === 'branch') void ws.createSession(activeProjectId ?? undefined);
+    else if (actionId === 'sandbox') ws.setSandboxMode(ws.sandboxMode === 'read_only' ? 'workspace_write' : 'read_only');
+    else if (actionId === 'reasoning') useComposerStore.getState().stepTier(1);
+    else if (actionId === 'status') {
+      setStatusNotice(`引擎: ${ws.engineMode} | 沙盒: ${ws.sandboxMode} | 模型: ${selectedModel ?? '默认'}`);
+    }
+  };
+
+  const handleCaptureScreenshot =
+    typeof window !== 'undefined' && window.desktopApi
+      ? async () => {
+          const file = await captureDesktopScreenshotFile();
+          if (file) await ws.uploadFile(file);
+        }
+      : undefined;
+
   const branchMessages = getActiveBranchPath(ws.messages, ws.activeLeafId);
   const isEmpty = branchMessages.length === 0 && !ws.streaming.isStreaming;
   const activeTitle = ws.sessions.find((s) => s.id === ws.currentSessionId)?.title ?? '新聊天';
@@ -119,24 +172,22 @@ export function App() {
       onValueChange={slash.setDraftText}
       onBeforeKeyDown={slash.handleBeforeKeyDown}
       centered={isEmpty}
-      topBanner={<TempChatBanner />}
-      inlineTags={<SlashToolTags selectedTools={slash.selectedTools} onRemove={slash.removeTool} />}
+      topBanner={<><TempChatBanner /><StatusNoticeBanner message={statusNotice} onClose={() => setStatusNotice(null)} /></>}
+      inlineTags={<><MentionChips mentions={mentions} onRemove={removeMention} /><SlashToolTags selectedTools={slash.selectedTools} onRemove={slash.removeTool} /></>}
       popover={
-        slash.isMenuVisible ? (
-          <SlashToolMenu
-            tools={slash.filteredTools}
-            highlightedIndex={slash.highlightedIndex}
-            onHighlight={slash.setHighlightedIndex}
-            onSelect={slash.selectTool}
-          />
+        mentionQuery !== null && mentionCandidates.length > 0 ? (
+          <MentionMenu items={mentionCandidates} onSelect={(item) => { addMention(item); slash.setDraftText(stripTrailingMention(slash.draftText)); }} />
+        ) : slash.isMenuVisible ? (
+          <SlashToolMenu tools={slash.filteredTools} actions={slash.filteredActions} highlightedIndex={slash.highlightedIndex} onHighlight={slash.setHighlightedIndex} onSelect={slash.selectTool} onSelectAction={handleSlashAction} />
         ) : null
       }
+      plusButtonSlot={<PlusActionMenu mcpServers={mcpServers} onUploadFile={(file) => void ws.uploadFile(file)} onCaptureScreenshot={handleCaptureScreenshot} onSelectSkill={(id) => slash.selectTool(id)} />}
       slashTrigger={<SlashTriggerButton active={slash.isMenuVisible} onClick={slash.toggleManualOpen} />}
       reasoningSlot={<ReasoningEffortPopover />}
       onChangeSandbox={ws.setSandboxMode}
       onUploadFile={(file) => void ws.uploadFile(file)}
       onRemoveAttachment={ws.removeAttachment}
-      onSend={(text) => void ws.runTurn({ content: text })}
+      onSend={(text) => void handleSendWithMentions(text)}
       onStop={() => void ws.stopTurn()}
     />
   );

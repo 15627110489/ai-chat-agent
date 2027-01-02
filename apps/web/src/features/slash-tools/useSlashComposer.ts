@@ -4,6 +4,7 @@ import {
   cycleSlashIndex,
   DEFAULT_SLASH_TOOLS,
   extractSlashQuery,
+  filterSlashActions,
   filterSlashTools,
 } from './logic';
 import { useSlashToolsStore } from './store';
@@ -29,7 +30,14 @@ export function useSlashComposer() {
       : manualOpen
         ? [...DEFAULT_SLASH_TOOLS]
         : [];
-  const isMenuVisible = filteredTools.length > 0 && (slashQuery !== null || manualOpen);
+  const filteredActions =
+    slashQuery !== null
+      ? filterSlashActions(slashQuery)
+      : manualOpen
+        ? filterSlashActions('')
+        : [];
+  const isMenuVisible =
+    (filteredTools.length > 0 || filteredActions.length > 0) && (slashQuery !== null || manualOpen);
   const safeIndex = filteredTools.length > 0 ? highlightedIndex % filteredTools.length : 0;
 
   const selectTool = (id: SlashToolId) => {
@@ -78,6 +86,7 @@ export function useSlashComposer() {
     selectedTools,
     isMenuVisible,
     filteredTools,
+    filteredActions,
     highlightedIndex: safeIndex,
     setHighlightedIndex,
     toggleManualOpen,

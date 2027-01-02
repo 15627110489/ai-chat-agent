@@ -127,4 +127,35 @@ describe('ProjectsService', () => {
       ctx.close();
     }
   });
+
+  it('recursively searches files ignoring heavy dirs and caps snippet reads at 64KB', () => {
+    const ctx = createDb(':memory:');
+    try {
+      const workspace = makeTempWorkspace();
+      fs.mkdirSync(path.join(workspace, 'node_modules', 'pkg'), { recursive: true });
+      fs.writeFileSync(path.join(workspace, 'node_modules', 'pkg', 'ignored.ts'), 'nope');
+      fs.writeFileSync(path.join(workspace, 'big.txt'), 'A'.repeat(70 * 1024));
+
+      const service = new ProjectsService(ctx.db);
+      const project = service.create({
+        name: 'Search Project',
+        description: '',
+        workspace_path: workspace,
+        system_prompt: '',
+      });
+
+      const found = service.searchWorkspaceFiles(project.id, '.ts', 30);
+      expect(found.entries.map((e) => e.path)).toEqual(['src/index.ts']);
+
+      const big = service.readWorkspaceFileSnippet(project.id, 'big.txt');
+      expect(big.truncated).toBe(true);
+      expect(big.content.length).toBe(64 * 1024);
+
+      expect(() => service.readWorkspaceFileSnippet(project.id, '../secret.txt')).toThrowError(
+        expect.objectContaining({ code: ErrorCode.PATH_TRAVERSAL, statusCode: 403 }),
+      );
+    } finally {
+      ctx.close();
+    }
+  });
 });

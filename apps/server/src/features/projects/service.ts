@@ -17,6 +17,12 @@ import { desc, eq, sql } from 'drizzle-orm';
 import type { AppDb } from '../../core/db/client.js';
 import { AppError } from '../../core/http/errors.js';
 import { PROJECTS_DDL, projects } from './schema.js';
+import {
+  IGNORED_DIRS,
+  isInsideRoot,
+  readWorkspaceSnippet,
+  searchWorkspaceDir,
+} from './workspaceFs.js';
 
 function toProject(row: typeof projects.$inferSelect): Project {
   return ProjectSchema.parse({
@@ -29,19 +35,6 @@ function toProject(row: typeof projects.$inferSelect): Project {
     updated_at: row.updatedAt,
   });
 }
-
-function isInsideRoot(root: string, target: string): boolean {
-  const normalizedRoot = path.resolve(root);
-  const normalizedTarget = path.resolve(target);
-  const prefix = normalizedRoot.endsWith(path.sep) ? normalizedRoot : `${normalizedRoot}${path.sep}`;
-  const isWin = process.platform === 'win32';
-  const a = isWin ? normalizedTarget.toLowerCase() : normalizedTarget;
-  const b = isWin ? normalizedRoot.toLowerCase() : normalizedRoot;
-  const p = isWin ? prefix.toLowerCase() : prefix;
-  return a === b || a.startsWith(p);
-}
-
-const IGNORED_DIRS = new Set(['.git', 'node_modules', '.next', 'dist', '.artifacts']);
 
 export class ProjectsService {
   private readonly db: AppDb;
@@ -237,5 +230,25 @@ export class ProjectsService {
       workspace_path: rootDir,
       entries,
     });
+  }
+
+  searchWorkspaceFiles(projectId: string, query: string, limit = 30): WorkspaceFilesResponse {
+    const row = this.getRow(projectId);
+    if (!row) {
+      throw new AppError(ErrorCode.NOT_FOUND, `Project ${projectId} not found`, 404);
+    }
+    return searchWorkspaceDir(projectId, row.workspacePath, query, limit);
+  }
+
+  readWorkspaceFileSnippet(
+    projectId: string,
+    rawRelPath: string,
+    maxBytes = 64 * 1024,
+  ): { path: string; content: string; truncated: boolean } {
+    const row = this.getRow(projectId);
+    if (!row) {
+      throw new AppError(ErrorCode.NOT_FOUND, `Project ${projectId} not found`, 404);
+    }
+    return readWorkspaceSnippet(row.workspacePath, rawRelPath, maxBytes);
   }
 }

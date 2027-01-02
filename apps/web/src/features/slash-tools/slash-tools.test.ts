@@ -4,6 +4,7 @@ import {
   cycleSlashIndex,
   DEFAULT_SLASH_TOOLS,
   extractSlashQuery,
+  filterSlashActions,
   filterSlashTools,
   isNearBottom,
   nextAutoScrollState,
@@ -56,5 +57,11 @@ describe('slash tools & scroll lock-break', () => {
 
     useSlashToolsStore.getState().clearTools();
     expect(useSlashToolsStore.getState().selectedTools).toEqual([]);
+  });
+
+  it('filters extended slash actions cleanly', () => {
+    expect(filterSlashActions('')).toHaveLength(6);
+    expect(filterSlashActions('mcp').map((a) => a.id)).toEqual(['mcp']);
+    expect(filterSlashActions('分支').map((a) => a.id)).toEqual(['branch']);
   });
 });

@@ -45,4 +45,12 @@ export const projectsApi = {
     const query = subPath ? `?path=${encodeURIComponent(subPath)}` : '';
     return requestJson<WorkspaceFilesResponse>(`/api/projects/${id}/files${query}`);
   },
+  searchFiles: (id: string, keyword: string, limit = 30) =>
+    requestJson<WorkspaceFilesResponse>(
+      `/api/projects/${id}/files?query=${encodeURIComponent(keyword)}&limit=${limit}`,
+    ),
+  readFileSnippet: (id: string, relPath: string) =>
+    requestJson<{ path: string; content: string; truncated: boolean }>(
+      `/api/projects/${id}/file-content?relPath=${encodeURIComponent(relPath)}`,
+    ),
 };
