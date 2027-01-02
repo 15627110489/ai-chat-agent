@@ -1,6 +1,6 @@
 import type { Message, MessagePart } from '@app/contracts';
 import { Loader2 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type WheelEvent } from 'react';
 import { getActiveBranchPath, getSiblingInfo } from '../store/messageTree';
 import { MessageBubble, MessagePartView, type CanvasArtifact } from './MessageBubble';
 
@@ -34,8 +34,44 @@ export function MessageList({
   onOpenCanvas,
 }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const reasoningStartRef = useRef<number | null>(null);
   const [autoScroll, setAutoScroll] = useState(true);
+  const [reasoningElapsedMs, setReasoningElapsedMs] = useState<number | null>(null);
   const branchMessages = getActiveBranchPath(messages, activeLeafId);
+
+  const hasStreamingReasoning = isStreaming && streamingParts.some((p) => p.type === 'reasoning');
+  const hasStreamingText = isStreaming && streamingParts.some((p) => p.type === 'text');
+  const isActivelyThinking = hasStreamingReasoning && !hasStreamingText;
+
+  useEffect(() => {
+    if (!isStreaming) {
+      reasoningStartRef.current = null;
+      setReasoningElapsedMs(null);
+      return;
+    }
+    if (!hasStreamingReasoning) {
+      return;
+    }
+    if (reasoningStartRef.current === null) {
+      reasoningStartRef.current = Date.now();
+    }
+    if (!isActivelyThinking) {
+      setReasoningElapsedMs(Date.now() - reasoningStartRef.current);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (reasoningStartRef.current !== null) {
+        setReasoningElapsedMs(Date.now() - reasoningStartRef.current);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [isStreaming, hasStreamingReasoning, isActivelyThinking]);
+
+  const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
+    if (event.deltaY < 0) {
+      setAutoScroll(false);
+    }
+  };
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -95,7 +131,12 @@ export function MessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 py-6">
+      <div
+        ref={scrollRef}
+        onWheel={handleWheel}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto px-4 py-6"
+      >
         <div className="mx-auto flex max-w-3xl flex-col gap-5">
           {branchMessages.map((msg) => (
             <MessageBubble
@@ -113,14 +154,25 @@ export function MessageList({
           {isStreaming ? (
             <div data-testid="streaming-bubble" className="flex flex-col gap-1">
               {streamingParts.map((part, idx) => (
-                <MessagePartView key={idx} part={part} onOpenCanvas={onOpenCanvas} />
+                <MessagePartView
+                  key={idx}
+                  part={part}
+                  isReasoningStreaming={part.type === 'reasoning' && isActivelyThinking}
+                  reasoningElapsedMs={part.type === 'reasoning' ? reasoningElapsedMs : null}
+                  onOpenCanvas={onOpenCanvas}
+                />
               ))}
               {streamingParts.length === 0 ? (
                 <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>{statusMessage || '正在思考…'}</span>
                 </div>
-              ) : null}
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-1.5 w-1.5 animate-pulse rounded-[var(--radius-pill)] bg-[var(--text-secondary)]"
+                />
+              )}
             </div>
           ) : null}
 

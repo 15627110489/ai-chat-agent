@@ -104,3 +104,7 @@
 [data-theme="light"] .hljs-section {
   color: var(--status-success);
 }
+
+[data-theme="light"] .hljs-subst {
+  color: var(--text-primary);
+}
