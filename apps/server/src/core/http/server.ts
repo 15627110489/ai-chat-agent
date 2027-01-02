@@ -21,6 +21,7 @@ import { SettingsService } from '../services/settingsService.js';
 import { registerMcpFeature } from '../../features/mcp/index.js';
 import { registerMemoryFeature } from '../../features/memory/index.js';
 import { registerProjectsFeature } from '../../features/projects/index.js';
+import { registerShareFeature } from '../../features/share/index.js';
 import { registerTerminalFeature } from '../../features/terminal/index.js';
 import { ErrorCode } from '@app/contracts';
 import { DevLogger, registerDevLogRoute } from './devLogger.js';
@@ -113,6 +114,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   registerMemoryFeature(app, options.db, contextPipeline);
   const mcpService = registerMcpFeature(app, options.db);
   registerTerminalFeature(app, (projectId) => projectsService.getRow(projectId)?.workspacePath ?? '');
+  registerShareFeature(app, options.db, sessionsService);
 
   const chatService = new ChatService({
     engine: options.engine,

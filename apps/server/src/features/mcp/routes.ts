@@ -1,8 +1,13 @@
 import { McpServerCreateSchema, McpServerUpdateSchema } from '@app/contracts';
 import type { FastifyInstance } from 'fastify';
+import { MCP_CATALOG_TEMPLATES } from './catalog.js';
 import type { McpService } from './service.js';
 
 export function registerMcpRoutes(app: FastifyInstance, service: McpService): void {
+  app.get('/api/mcp/catalog', async (_request, reply) => {
+    return reply.send(MCP_CATALOG_TEMPLATES);
+  });
+
   app.get('/api/mcp/servers', async (_request, reply) => {
     return reply.send(service.list());
   });
