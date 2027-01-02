@@ -1,11 +1,11 @@
 /* ==========================================================================
- * ChatGPT Desktop Design Tokens (aligned with docs/design/chatgpt-tokens.md)
- * Core Locked Zone — Dark default (:root / [data-theme="dark"]) & Light mode
+ * Codex + ChatGPT Unified Desktop Design Tokens V2.0 (Light-First Default)
+ * Core Locked Zone — Apply via RFC-003 (--allow-core RFC-003)
  * ========================================================================== */
 
 :root,
-[data-theme="dark"] {
-  color-scheme: dark;
+[data-theme="light"] {
+  color-scheme: light;
 
   /* Typography */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
@@ -15,12 +15,12 @@
     Menlo, Monaco, Consolas, monospace;
 
   /* Radii */
-  --radius-xs: 6px;
+  --radius-xs: 5px;
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-composer: 24px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-composer: 22px;
   --radius-pill: 9999px;
 
   /* Z-Index Scale */
@@ -40,37 +40,102 @@
   --duration-popover: 180ms;
   --duration-panel: 200ms;
 
+  /* Surfaces (Light Default) */
+  --bg-canvas: #ffffff;
+  --bg-sidebar: #f9f9f9;
+  --bg-surface: #f3f4f6;
+  --bg-surface-hover: #efefef;
+  --bg-surface-active: #eaeaea;
+  --bg-elevated: #ffffff;
+  --bg-user-bubble: #eaf2ff;
+  --bg-code-inline: #f3f4f6;
+  --bg-code-block: #f8f9fa;
+  --bg-code-header: #f1f3f5;
+  --bg-overlay: rgba(0, 0, 0, 0.28);
+  --bg-temp-chat: #f8fafc;
+
+  /* Text (Light Default) */
+  --text-primary: #0d0d0d;
+  --text-secondary: #4e4e4e;
+  --text-tertiary: #8e8e93;
+  --text-inverse: #ffffff;
+  --text-link: #1d63ed;
+
+  /* Borders (Light Default) */
+  --border-subtle: #ececec;
+  --border-default: #e5e7eb;
+  --border-strong: #d1d5db;
+  --border-focus: #1d63ed;
+
+  /* Accents (Light Default) */
+  --accent-primary: #1d63ed;
+  --accent-primary-hover: #1552cc;
+  --accent-codex: #1d63ed;
+  --accent-codex-subtle: rgba(29, 99, 237, 0.08);
+  --accent-sandbox-write: #dc4c3e;
+  --accent-sandbox-subtle: rgba(220, 76, 62, 0.08);
+  --accent-temp-chat: #475467;
+
+  /* Semantic Status & Diff (Light Default) */
+  --status-success: #16a34a;
+  --status-warning: #d97706;
+  --status-danger: #dc2626;
+  --status-info: #1d63ed;
+  --diff-add-bg: rgba(22, 163, 74, 0.1);
+  --diff-add-text: #166534;
+  --diff-del-bg: rgba(220, 38, 38, 0.1);
+  --diff-del-text: #991b1b;
+
+  /* Elevation (Light Default) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-composer: 0 4px 22px rgba(0, 0, 0, 0.055);
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.09), 0 0 0 1px var(--border-subtle);
+  --shadow-lg: 0 16px 42px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--border-default);
+
+  /* Backward-Compatible Aliases */
+  --bg-main: var(--bg-canvas);
+  --text-muted: var(--text-tertiary);
+  --accent-bg: var(--accent-primary);
+  --accent-fg: var(--text-inverse);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
   /* Surfaces (Dark) */
-  --bg-canvas: #212121;
-  --bg-sidebar: #171717;
-  --bg-surface: #2f2f2f;
-  --bg-surface-hover: #3a3a3a;
-  --bg-surface-active: #424242;
-  --bg-elevated: #2a2a2a;
-  --bg-user-bubble: #2f2f2f;
-  --bg-code-block: #0d0d0d;
-  --bg-code-header: #262626;
-  --bg-overlay: rgba(0, 0, 0, 0.6);
+  --bg-canvas: #191919;
+  --bg-sidebar: #121212;
+  --bg-surface: #262626;
+  --bg-surface-hover: #2c2c2c;
+  --bg-surface-active: #343434;
+  --bg-elevated: #222222;
+  --bg-user-bubble: #1e3a5f;
+  --bg-code-inline: #2a2a2a;
+  --bg-code-block: #0f0f0f;
+  --bg-code-header: #1e1e1e;
+  --bg-overlay: rgba(0, 0, 0, 0.58);
   --bg-temp-chat: #1b1e24;
 
   /* Text (Dark) */
   --text-primary: #ececec;
-  --text-secondary: #b4b4b4;
-  --text-tertiary: #8e8e8e;
-  --text-inverse: #0d0d0d;
+  --text-secondary: #a8a8a8;
+  --text-tertiary: #78787e;
+  --text-inverse: #ffffff;
   --text-link: #6cb6ff;
 
   /* Borders (Dark) */
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-default: rgba(255, 255, 255, 0.14);
-  --border-strong: rgba(255, 255, 255, 0.26);
-  --border-focus: #ececec;
+  --border-subtle: #2a2a2a;
+  --border-default: #343434;
+  --border-strong: #4b5563;
+  --border-focus: #6cb6ff;
 
   /* Accents (Dark) */
-  --accent-primary: #ffffff;
-  --accent-primary-hover: #d9d9d9;
-  --accent-codex: #2dd4bf;
-  --accent-codex-subtle: rgba(45, 212, 191, 0.14);
+  --accent-primary: #2b6ff5;
+  --accent-primary-hover: #4280ff;
+  --accent-codex: #60a5fa;
+  --accent-codex-subtle: rgba(96, 165, 250, 0.14);
+  --accent-sandbox-write: #f87171;
+  --accent-sandbox-subtle: rgba(248, 113, 113, 0.14);
   --accent-temp-chat: #98a2b3;
 
   /* Semantic Status & Diff (Dark) */
@@ -85,66 +150,9 @@
 
   /* Elevation (Dark) */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--border-subtle);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-default);
-
-  /* Backward-Compatible Aliases for existing frontend/src/index.css consumers */
-  --bg-main: var(--bg-canvas);
-  --text-muted: var(--text-tertiary);
-  --accent-bg: var(--accent-primary);
-  --accent-fg: var(--text-inverse);
-}
-
-[data-theme="light"] {
-  color-scheme: light;
-
-  /* Surfaces (Light) */
-  --bg-canvas: #ffffff;
-  --bg-sidebar: #f9f9f9;
-  --bg-surface: #f4f4f4;
-  --bg-surface-hover: #ececec;
-  --bg-surface-active: #e3e3e3;
-  --bg-elevated: #ffffff;
-  --bg-user-bubble: #f4f4f4;
-  --bg-code-block: #f7f7f8;
-  --bg-code-header: #ececf1;
-  --bg-overlay: rgba(0, 0, 0, 0.35);
-  --bg-temp-chat: #f2f4f7;
-
-  /* Text (Light) */
-  --text-primary: #0d0d0d;
-  --text-secondary: #5d5d5d;
-  --text-tertiary: #6e6e6e;
-  --text-inverse: #ffffff;
-  --text-link: #0969da;
-
-  /* Borders (Light) */
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-default: rgba(0, 0, 0, 0.12);
-  --border-strong: rgba(0, 0, 0, 0.22);
-  --border-focus: #0d0d0d;
-
-  /* Accents (Light) */
-  --accent-primary: #0d0d0d;
-  --accent-primary-hover: #2b2b2b;
-  --accent-codex: #0f766e;
-  --accent-codex-subtle: rgba(15, 118, 110, 0.1);
-  --accent-temp-chat: #475467;
-
-  /* Semantic Status & Diff (Light) */
-  --status-success: #15803d;
-  --status-warning: #b45309;
-  --status-danger: #dc2626;
-  --status-info: #0284c7;
-  --diff-add-bg: rgba(21, 128, 61, 0.12);
-  --diff-add-text: #166534;
-  --diff-del-bg: rgba(220, 38, 38, 0.12);
-  --diff-del-text: #991b1b;
-
-  /* Elevation (Light) */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--border-subtle);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--border-default);
+  --shadow-composer: 0 6px 24px rgba(0, 0, 0, 0.38);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--border-default);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--border-default);
 
   /* Backward-Compatible Aliases */
   --bg-main: var(--bg-canvas);
@@ -153,7 +161,6 @@
   --accent-fg: var(--text-inverse);
 }
 
-/* Global Typography & Accessibility Enforcement */
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);

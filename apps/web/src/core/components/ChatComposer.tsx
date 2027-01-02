@@ -1,14 +1,12 @@
 import type { Attachment, SandboxMode } from '@app/contracts';
-import { ArrowUp, Paperclip, Square, X } from 'lucide-react';
+import { ArrowUp, Lock, Paperclip, Plus, ShieldAlert, Square, X } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { slotRegistry } from '../slots/registry';
 
 interface ChatComposerProps {
   isStreaming: boolean;
   sandboxMode: SandboxMode;
-  studyMode: boolean;
-  canvasMode: boolean;
-  thinkLonger: boolean;
+  showSandboxControl?: boolean;
   attachments: Attachment[];
   value?: string;
   onValueChange?: (next: string) => void;
@@ -17,8 +15,12 @@ interface ChatComposerProps {
   inlineTags?: ReactNode;
   popover?: ReactNode;
   slashTrigger?: ReactNode;
+  plusButtonSlot?: ReactNode;
+  sandboxSlot?: ReactNode;
+  reasoningSlot?: ReactNode;
+  centered?: boolean;
+  placeholder?: string;
   onChangeSandbox: (mode: SandboxMode) => void;
-  onToggleMode: (mode: 'study' | 'canvas' | 'think') => void;
   onUploadFile: (file: File) => void;
   onRemoveAttachment: (id: string) => void;
   onSend: (text: string) => void;
@@ -28,9 +30,7 @@ interface ChatComposerProps {
 export function ChatComposer({
   isStreaming,
   sandboxMode,
-  studyMode,
-  canvasMode,
-  thinkLonger,
+  showSandboxControl = true,
   attachments,
   value,
   onValueChange,
@@ -39,8 +39,12 @@ export function ChatComposer({
   inlineTags,
   popover,
   slashTrigger,
+  plusButtonSlot,
+  sandboxSlot,
+  reasoningSlot,
+  centered = false,
+  placeholder = '输入消息…（输入 / 打开工具，Enter 发送，Shift+Enter 换行）',
   onChangeSandbox,
-  onToggleMode,
   onUploadFile,
   onRemoveAttachment,
   onSend,
@@ -83,15 +87,12 @@ export function ChatComposer({
     }
   };
 
-  const modeClass = (active: boolean) =>
-    active
-      ? 'rounded-[var(--radius-xs)] border border-[var(--accent-codex)] bg-[var(--accent-codex-subtle)] px-2 py-1 text-[var(--accent-codex)]'
-      : 'rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]';
+  const isWriteSandbox = sandboxMode === 'workspace_write';
 
   return (
-    <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-3">
-      {topBanner}
-      <div className="relative mx-auto max-w-3xl rounded-[var(--radius-composer)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 focus-within:border-[var(--border-strong)]">
+    <div className={centered ? 'w-full px-6 pb-4' : 'bg-[var(--bg-canvas)] px-6 pb-4.5 pt-1'}>
+      {topBanner ? <div className="mx-auto mb-2 max-w-[740px]">{topBanner}</div> : null}
+      <div className="relative mx-auto max-w-[740px] rounded-[var(--radius-composer)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3.5 pt-3 pb-2.5 shadow-[var(--shadow-composer)] transition focus-within:border-[var(--border-strong)]">
         {popover}
         {inlineTags}
         {attachments.length > 0 ? (
@@ -99,12 +100,16 @@ export function ChatComposer({
             {attachments.map((att) => (
               <span
                 key={att.id}
-                className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--text-primary)]"
+                className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11.5px] text-[var(--text-primary)]"
               >
-                <Paperclip className="h-3 w-3" />
-                <span>{att.filename}</span>
-                <button type="button" onClick={() => onRemoveAttachment(att.id)}>
-                  <X className="h-3 w-3 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]" />
+                <Paperclip className="h-3 w-3 text-[var(--text-tertiary)]" />
+                <span className="max-w-40 truncate">{att.filename}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveAttachment(att.id)}
+                  className="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="h-3 w-3" />
                 </button>
               </span>
             ))}
@@ -112,16 +117,16 @@ export function ChatComposer({
         ) : null}
 
         <textarea
-          data-testid="chat-input"
+          data-testid="composer-input"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
-          rows={2}
-          placeholder="输入消息…（输入 / 打开工具，Enter 发送，Shift+Enter 换行）"
-          className="w-full resize-none bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] outline-none"
+          rows={1}
+          placeholder={placeholder}
+          className="max-h-44 min-h-7 w-full resize-none bg-transparent text-[14.5px] leading-[1.55] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] outline-none"
         />
 
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mt-2 flex h-8 items-center gap-1">
           <input
             ref={fileInputRef}
             data-testid="attachment-upload-input"
@@ -135,62 +140,69 @@ export function ChatComposer({
               }
             }}
           />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
-            title="上传附件"
-          >
-            <Paperclip className="h-3.5 w-3.5" />
-          </button>
+
+          {plusButtonSlot ?? (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              title="上传附件"
+              className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-pill)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          )}
 
           {slashTrigger}
 
-          <select
-            data-testid="sandbox-select"
-            value={sandboxMode}
-            onChange={(e) => onChangeSandbox(e.target.value as SandboxMode)}
-            className="rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-1 text-xs text-[var(--text-primary)] outline-none"
-          >
-            <option value="read_only">只读沙盒</option>
-            <option value="workspace_write">工作区可写</option>
-          </select>
+          {showSandboxControl ? (
+            sandboxSlot ?? (
+              <button
+                type="button"
+                data-testid="sandbox-toggle-btn"
+                onClick={() => onChangeSandbox(isWriteSandbox ? 'read_only' : 'workspace_write')}
+                title={isWriteSandbox ? '当前：工作区可写（点击切换为只读）' : '当前：只读沙盒（点击切换为工作区可写）'}
+                className={`flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2 text-[12px] font-medium transition ${
+                  isWriteSandbox
+                    ? 'text-[var(--accent-sandbox-write)] hover:bg-[var(--accent-sandbox-subtle)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {isWriteSandbox ? (
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5" />
+                )}
+                <span>{isWriteSandbox ? '工作区可写' : '只读'}</span>
+              </button>
+            )
+          ) : null}
 
           {toolbarSlots.map((slot) => (
             <div key={slot.id}>{slot.render()}</div>
           ))}
 
-          <button type="button" onClick={() => onToggleMode('study')} className={modeClass(studyMode)}>
-            学习
-          </button>
-          <button type="button" onClick={() => onToggleMode('canvas')} className={modeClass(canvasMode)}>
-            Canvas
-          </button>
-          <button type="button" onClick={() => onToggleMode('think')} className={modeClass(thinkLonger)}>
-            深度思考
-          </button>
-
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1.5">
+            {reasoningSlot}
             {isStreaming ? (
               <button
                 type="button"
-                data-testid="stop-button"
+                data-testid="composer-stop-btn"
                 onClick={onStop}
-                className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--status-danger)] text-[var(--text-inverse)] hover:opacity-90"
+                className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] text-[var(--text-inverse)] hover:bg-[var(--accent-primary-hover)]"
                 title="停止生成"
               >
-                <Square className="h-3.5 w-3.5 fill-current" />
+                <Square className="h-3 w-3 fill-current" />
               </button>
             ) : (
               <button
                 type="button"
-                data-testid="send-button"
+                data-testid="composer-send-btn"
                 onClick={submit}
                 disabled={!text.trim() && attachments.length === 0}
-                className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] text-[var(--text-inverse)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-35"
+                className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] text-[var(--text-inverse)] transition hover:bg-[var(--accent-primary-hover)] disabled:opacity-30"
                 title="发送"
               >
-                <ArrowUp className="h-4 w-4" />
+                <ArrowUp className="h-4 w-4 stroke-[2.25]" />
               </button>
             )}
           </div>

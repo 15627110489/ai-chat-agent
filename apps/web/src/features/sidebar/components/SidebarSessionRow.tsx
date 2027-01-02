@@ -5,7 +5,7 @@ import { useState, type KeyboardEvent } from 'react';
 interface SidebarSessionRowProps {
   session: SessionSummary;
   active: boolean;
-  showSandboxBadge?: boolean;
+  indented?: boolean;
   running?: boolean;
   onSelect: (sessionId: string) => void;
   onTogglePin: (session: SessionSummary) => void;
@@ -16,7 +16,7 @@ interface SidebarSessionRowProps {
 export function SidebarSessionRow({
   session,
   active,
-  showSandboxBadge = false,
+  indented = false,
   running = false,
   onSelect,
   onTogglePin,
@@ -47,9 +47,11 @@ export function SidebarSessionRow({
   return (
     <div
       data-testid="session-item"
-      className={`group flex h-[34px] items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-sm transition ${
+      className={`group flex h-8 items-center gap-1 rounded-[var(--radius-sm)] pr-1.5 text-[13px] transition ${
+        indented ? 'pl-6' : 'pl-2'
+      } ${
         active
-          ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]'
+          ? 'bg-[var(--bg-surface-active)] font-medium text-[var(--text-primary)]'
           : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
       }`}
     >
@@ -68,20 +70,17 @@ export function SidebarSessionRow({
           onKeyDown={handleKeyDown}
           autoFocus
           aria-label="重命名会话"
-          className="min-w-0 flex-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-xs text-[var(--text-primary)] outline-none"
+          className="min-w-0 flex-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[13px] text-[var(--text-primary)] outline-none"
         />
       ) : (
         <button
           type="button"
           onClick={() => onSelect(session.id)}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+          className="flex min-w-0 flex-1 items-center text-left"
         >
-          <span className="truncate text-xs">{session.title}</span>
-          {showSandboxBadge ? (
-            <span className="shrink-0 rounded-[var(--radius-xs)] bg-[var(--accent-codex-subtle)] px-1 py-0.5 font-mono text-[10px] text-[var(--accent-codex)]">
-              {session.sandbox_mode === 'workspace_write' ? 'write' : 'ro'}
-            </span>
-          ) : null}
+          <span className="sidebar-title-fade block min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+            {session.title}
+          </span>
         </button>
       )}
 

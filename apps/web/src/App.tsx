@@ -1,19 +1,19 @@
-import type { Attachment, SandboxMode, SessionSummary } from '@app/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiClient } from './core/api/client';
-import { streamChat } from './core/api/sseClient';
 import { AppHeader } from './core/components/AppHeader';
 import { ChatComposer } from './core/components/ChatComposer';
 import { MessageList } from './core/components/MessageList';
 import { SettingsModal } from './core/components/SettingsModal';
-import { findLatestDescendant } from './core/store/messageTree';
-import { useChatCoreStore } from './core/store/useChatCoreStore';
+import { useChatWorkspace } from './core/hooks/useChatWorkspace';
+import { getActiveBranchPath } from './core/store/messageTree';
 import { applyTheme, getInitialTheme, toggleTheme, type ThemeMode } from './core/styles/theme';
 import { CanvasRightRail, useCanvasStore } from './features/canvas';
 import {
   effortToDefaultTier,
+  ReasoningEffortPopover,
   registerComposerSlots,
   TempChatBanner,
+  TempChatToggle,
   tierToReasoningEffort,
   useComposerStore,
 } from './features/composer';
@@ -21,7 +21,13 @@ import { registerMcpSlots } from './features/mcp';
 import { registerMemorySlots } from './features/memory';
 import { ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
 import { DesktopSidebar, useSidebarStore } from './features/sidebar';
-import { ScrollToBottomButton, SlashToolMenu, SlashToolTags, SlashTriggerButton, useSlashComposer } from './features/slash-tools';
+import {
+  ScrollToBottomButton,
+  SlashToolMenu,
+  SlashToolTags,
+  SlashTriggerButton,
+  useSlashComposer,
+} from './features/slash-tools';
 
 registerComposerSlots();
 registerProjectsSlots();
@@ -29,19 +35,7 @@ registerMemorySlots();
 registerMcpSlots();
 
 export function App() {
-  const {
-    currentSessionId,
-    messages,
-    activeLeafId,
-    streaming,
-    setSessionSnapshot,
-    setActiveLeafId,
-    appendLocalUserMessage,
-    startStreaming,
-    applyStreamEvent,
-    finishStreaming,
-  } = useChatCoreStore();
-
+  const sidebarMode = useSidebarStore((s) => s.mode);
   const sidebarCollapsed = useSidebarStore((s) => s.collapsed);
   const toggleSidebar = useSidebarStore((s) => s.toggleCollapsed);
   const setSidebarCollapsed = useSidebarStore((s) => s.setCollapsed);
@@ -56,16 +50,31 @@ export function App() {
   const setActiveProjectId = useProjectsStore((s) => s.setActiveProjectId);
   const slash = useSlashComposer();
 
-  const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [engineMode, setEngineMode] = useState('codex');
-  const [sandboxMode, setSandboxMode] = useState<SandboxMode>('read_only');
-  const [studyMode, setStudyMode] = useState(false);
-  const [canvasMode, setCanvasMode] = useState(false);
-  const [thinkLonger, setThinkLonger] = useState(false);
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
-  const abortRef = useRef<AbortController | null>(null);
+
+  const ws = useChatWorkspace({
+    onInit: () => void loadProjects(),
+    onSessionLoaded: ({ projectId, reasoningEffort }) => {
+      setReasoningTier(effortToDefaultTier(reasoningEffort));
+      setActiveProjectId(projectId);
+    },
+    onCanvasPatch: (artifact) => openArtifact(artifact),
+    getTurnOptions: () => ({
+      sandboxMode: ws.sandboxMode,
+      reasoningEffort: tierToReasoningEffort(reasoningTier),
+      temporaryChat: useComposerStore.getState().temporaryChat,
+      activeSkills: [...slash.selectedTools],
+      studyMode: false,
+      canvasMode: false,
+      thinkLonger:
+        slash.selectedTools.includes('plan') ||
+        slash.selectedTools.includes('deep_research') ||
+        reasoningTier === 'extra_high' ||
+        reasoningTier === 'pro',
+      clearSkills: slash.clearTools,
+    }),
+  });
 
   useEffect(() => {
     applyTheme(theme);
@@ -82,235 +91,111 @@ export function App() {
     return () => window.removeEventListener('resize', handleResize);
   }, [canvasOpen, setSidebarCollapsed]);
 
-  const refreshSessions = useCallback(async () => {
-    const list = await apiClient.listSessions();
-    setSessions(list);
-    return list;
-  }, []);
+  const branchMessages = getActiveBranchPath(ws.messages, ws.activeLeafId);
+  const isEmpty = branchMessages.length === 0 && !ws.streaming.isStreaming;
+  const activeTitle = ws.sessions.find((s) => s.id === ws.currentSessionId)?.title ?? '新聊天';
 
-  const loadSession = useCallback(
-    async (sessionId: string) => {
-      const detail = await apiClient.getSession(sessionId);
-      setSessionSnapshot(detail.id, detail.messages, detail.active_leaf_id);
-      setSandboxMode(detail.sandbox_mode);
-      setReasoningTier(effortToDefaultTier(detail.reasoning_effort));
-      setActiveProjectId(detail.project_id);
-    },
-    [setActiveProjectId, setReasoningTier, setSessionSnapshot],
+  const composerElement = (
+    <ChatComposer
+      isStreaming={ws.streaming.isStreaming}
+      sandboxMode={ws.sandboxMode}
+      showSandboxControl={sidebarMode === 'codex'}
+      attachments={ws.attachments}
+      value={slash.draftText}
+      onValueChange={slash.setDraftText}
+      onBeforeKeyDown={slash.handleBeforeKeyDown}
+      centered={isEmpty}
+      topBanner={<TempChatBanner />}
+      inlineTags={<SlashToolTags selectedTools={slash.selectedTools} onRemove={slash.removeTool} />}
+      popover={
+        slash.isMenuVisible ? (
+          <SlashToolMenu
+            tools={slash.filteredTools}
+            highlightedIndex={slash.highlightedIndex}
+            onHighlight={slash.setHighlightedIndex}
+            onSelect={slash.selectTool}
+          />
+        ) : null
+      }
+      slashTrigger={<SlashTriggerButton active={slash.isMenuVisible} onClick={slash.toggleManualOpen} />}
+      reasoningSlot={<ReasoningEffortPopover />}
+      onChangeSandbox={ws.setSandboxMode}
+      onUploadFile={(file) => void ws.uploadFile(file)}
+      onRemoveAttachment={ws.removeAttachment}
+      onSend={(text) => void ws.runTurn({ content: text })}
+      onStop={() => void ws.stopTurn()}
+    />
   );
-
-  useEffect(() => {
-    void (async () => {
-      const health = await apiClient.health();
-      setEngineMode(health.mode);
-      void loadProjects();
-      const list = await refreshSessions();
-      if (list[0]) {
-        await loadSession(list[0].id);
-      }
-    })();
-  }, [loadProjects, loadSession, refreshSessions]);
-
-  const handleNewSession = async (projectId?: string) => {
-    const created = await apiClient.createSession(projectId ? { project_id: projectId } : undefined);
-    await refreshSessions();
-    await loadSession(created.id);
-  };
-
-  const runTurn = async (options: {
-    content?: string;
-    parentMessageId?: string | null;
-    branchMode?: boolean;
-  }) => {
-    let targetSessionId = currentSessionId;
-    if (!targetSessionId) {
-      const created = await apiClient.createSession();
-      targetSessionId = created.id;
-      await refreshSessions();
-      setSessionSnapshot(created.id, [], null);
-    }
-
-    const attachmentIds = options.branchMode ? [] : attachments.map((a) => a.id);
-    if (!options.branchMode && options.content) {
-      appendLocalUserMessage({
-        id: `temp_${Date.now()}`,
-        session_id: targetSessionId,
-        parent_id: options.parentMessageId ?? activeLeafId,
-        role: 'user',
-        parts: [{ type: 'text', text: options.content }],
-        created_at: new Date().toISOString(),
-      });
-    }
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-    startStreaming();
-    setAttachments([]);
-    const activeSkills = [...slash.selectedTools];
-    slash.clearTools();
-
-    let errorMessage: string | null = null;
-    try {
-      await streamChat(
-        targetSessionId,
-        {
-          content: options.content ?? null,
-          parent_message_id: options.parentMessageId,
-          branch_mode: Boolean(options.branchMode),
-          attachment_ids: attachmentIds,
-          sandbox_mode: sandboxMode,
-          reasoning_effort: tierToReasoningEffort(reasoningTier),
-          active_skills: activeSkills,
-          study_mode: studyMode,
-          canvas_mode: canvasMode,
-          think_longer: thinkLonger || reasoningTier === 'extra_high' || reasoningTier === 'pro',
-        },
-        {
-          signal: controller.signal,
-          temporaryChat: useComposerStore.getState().temporaryChat,
-          onEvent: (event) => {
-            applyStreamEvent(event);
-            if (event.type === 'canvas_patch') {
-              openArtifact({
-                artifactId: event.artifact_id,
-                title: event.title,
-                language: event.language,
-                operation: event.operation,
-                content: event.content,
-              });
-            }
-            if (event.type === 'error') {
-              errorMessage = `${event.code}: ${event.message}`;
-            }
-          },
-        },
-      );
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        errorMessage = error instanceof Error ? error.message : '流式对话失败';
-      }
-    } finally {
-      abortRef.current = null;
-      await loadSession(targetSessionId);
-      finishStreaming(errorMessage);
-      await refreshSessions();
-    }
-  };
-
-  const handleStop = async () => {
-    abortRef.current?.abort();
-    if (currentSessionId) {
-      await apiClient.abortSession(currentSessionId);
-    }
-  };
-
-  const handleSelectBranch = async (nodeId: string) => {
-    if (!currentSessionId || streaming.isStreaming) {
-      return;
-    }
-    const targetLeaf = findLatestDescendant(messages, nodeId);
-    setActiveLeafId(targetLeaf);
-    await apiClient.updateSession(currentSessionId, { active_leaf_id: targetLeaf });
-  };
-
-  const handleUploadFile = async (file: File) => {
-    const saved = await apiClient.uploadAttachment(file, currentSessionId);
-    setAttachments((prev) => [...prev, saved]);
-  };
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <DesktopSidebar
-        sessions={sessions}
-        currentSessionId={currentSessionId}
-        engineMode={engineMode}
-        isStreaming={streaming.isStreaming}
+        sessions={ws.sessions}
+        currentSessionId={ws.currentSessionId}
+        engineMode={ws.engineMode}
+        isStreaming={ws.streaming.isStreaming}
+        theme={theme}
         projects={projects}
-        onNewSession={() => void handleNewSession()}
-        onNewProjectSession={(projectId) => void handleNewSession(projectId)}
+        onNewSession={() => void ws.createSession()}
+        onNewProjectSession={(projectId) => void ws.createSession(projectId)}
         onOpenProjectsModal={() => setProjectsModalOpen(true)}
-        onSelectSession={(id) => void loadSession(id)}
+        onSelectSession={(id) => void ws.loadSession(id)}
         onTogglePin={(session) =>
-          void apiClient.updateSession(session.id, { is_pinned: !session.is_pinned }).then(() => refreshSessions())
+          void apiClient.updateSession(session.id, { is_pinned: !session.is_pinned }).then(() => ws.refreshSessions())
         }
         onRenameSession={(id, title) =>
-          void apiClient.updateSession(id, { title }).then(() => refreshSessions())
+          void apiClient.updateSession(id, { title }).then(() => ws.refreshSessions())
         }
-        onDeleteSession={(id) =>
-          void apiClient.deleteSession(id).then(async () => {
-            const list = await refreshSessions();
-            if (currentSessionId === id) {
-              if (list[0]) {
-                await loadSession(list[0].id);
-              } else {
-                setSessionSnapshot(null, [], null);
-              }
-            }
-          })
-        }
+        onDeleteSession={(id) => void ws.deleteSession(id)}
+        onToggleTheme={() => setTheme((prev) => toggleTheme(prev))}
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col bg-[var(--bg-canvas)]">
         <AppHeader
-          title={sessions.find((s) => s.id === currentSessionId)?.title ?? '新对话'}
+          title={activeTitle}
           sidebarCollapsed={sidebarCollapsed}
-          theme={theme}
+          rightActions={<TempChatToggle />}
           onExpandSidebar={toggleSidebar}
-          onNewSession={() => void handleNewSession()}
-          onToggleTheme={() => setTheme((prev) => toggleTheme(prev))}
+          onNewSession={() => void ws.createSession()}
           onToggleWorkbench={toggleCanvasOpen}
         />
 
-        <MessageList
-          messages={messages}
-          activeLeafId={activeLeafId}
-          isStreaming={streaming.isStreaming}
-          streamingParts={streaming.parts}
-          statusMessage={streaming.statusMessage}
-          streamError={streaming.error}
-          renderScrollToBottom={(onClick) => <ScrollToBottomButton onClick={onClick} />}
-          onSelectBranch={(id) => void handleSelectBranch(id)}
-          onEditResend={(parentId, text) =>
-            void runTurn({ content: text, parentMessageId: parentId, branchMode: true })
-          }
-          onRegenerate={(userMessageId) =>
-            void runTurn({ parentMessageId: userMessageId, branchMode: true })
-          }
-          onOpenCanvas={(artifact) => openArtifact(artifact)}
-        />
-
-        <ChatComposer
-          isStreaming={streaming.isStreaming}
-          sandboxMode={sandboxMode}
-          studyMode={studyMode}
-          canvasMode={canvasMode}
-          thinkLonger={thinkLonger}
-          attachments={attachments}
-          value={slash.draftText}
-          onValueChange={slash.setDraftText}
-          onBeforeKeyDown={slash.handleBeforeKeyDown}
-          topBanner={<TempChatBanner />}
-          inlineTags={<SlashToolTags selectedTools={slash.selectedTools} onRemove={slash.removeTool} />}
-          popover={slash.isMenuVisible ? <SlashToolMenu tools={slash.filteredTools} highlightedIndex={slash.highlightedIndex} onHighlight={slash.setHighlightedIndex} onSelect={slash.selectTool} /> : null}
-          slashTrigger={<SlashTriggerButton active={slash.isMenuVisible} onClick={slash.toggleManualOpen} />}
-          onChangeSandbox={setSandboxMode}
-          onToggleMode={(mode) => {
-            if (mode === 'study') setStudyMode((v) => !v);
-            if (mode === 'canvas') setCanvasMode((v) => !v);
-            if (mode === 'think') setThinkLonger((v) => !v);
-          }}
-          onUploadFile={(file) => void handleUploadFile(file)}
-          onRemoveAttachment={(id) => setAttachments((prev) => prev.filter((a) => a.id !== id))}
-          onSend={(text) => void runTurn({ content: text })}
-          onStop={() => void handleStop()}
-        />
+        {isEmpty ? (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center pb-12">
+            <h1 className="mb-6 text-[25px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+              有什么可以帮你的？
+            </h1>
+            {composerElement}
+          </div>
+        ) : (
+          <>
+            <MessageList
+              messages={ws.messages}
+              activeLeafId={ws.activeLeafId}
+              isStreaming={ws.streaming.isStreaming}
+              streamingParts={ws.streaming.parts}
+              statusMessage={ws.streaming.statusMessage}
+              streamError={ws.streaming.error}
+              renderScrollToBottom={(onClick) => <ScrollToBottomButton onClick={onClick} />}
+              onSelectBranch={(id) => void ws.selectBranch(id)}
+              onEditResend={(parentId, text) =>
+                void ws.runTurn({ content: text, parentMessageId: parentId, branchMode: true })
+              }
+              onRegenerate={(userMessageId) =>
+                void ws.runTurn({ parentMessageId: userMessageId, branchMode: true })
+              }
+              onOpenCanvas={(artifact) => openArtifact(artifact)}
+            />
+            {composerElement}
+          </>
+        )}
       </main>
 
       <CanvasRightRail />
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      <ProjectsModal onNewProjectSession={(projectId) => void handleNewSession(projectId)} />
+      <ProjectsModal onNewProjectSession={(projectId) => void ws.createSession(projectId)} />
     </div>
   );
 }

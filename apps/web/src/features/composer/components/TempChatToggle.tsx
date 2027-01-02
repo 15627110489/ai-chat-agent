@@ -11,15 +11,15 @@ export function TempChatToggle() {
       data-testid="temp-chat-toggle"
       aria-pressed={temporaryChat}
       onClick={toggleTemporaryChat}
-      title={temporaryChat ? '关闭临时对话' : '开启临时对话'}
-      className={`flex items-center gap-1 rounded-[var(--radius-xs)] border px-2 py-1 text-xs transition ${
+      title={temporaryChat ? '关闭临时对话' : '开启临时对话（跳过记忆）'}
+      className={`flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2 text-[12px] transition ${
         temporaryChat
-          ? 'border-[var(--accent-temp-chat)] bg-[var(--bg-temp-chat)] text-[var(--accent-temp-chat)]'
-          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
+          ? 'bg-[var(--bg-surface-active)] font-medium text-[var(--text-primary)]'
+          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
       }`}
     >
       <EyeOff className="h-3.5 w-3.5" />
-      <span>临时对话</span>
+      <span>临时</span>
     </button>
   );
 }

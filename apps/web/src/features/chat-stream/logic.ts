@@ -4,12 +4,12 @@ export function formatReasoningDuration(elapsedMs: number): string {
   const safeMs = Math.max(0, elapsedMs);
   if (safeMs < 60_000) {
     const seconds = Math.max(0.1, safeMs / 1000);
-    return `${seconds.toFixed(1)}s`;
+    return `${seconds.toFixed(1)}秒`;
   }
   const totalSeconds = Math.floor(safeMs / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
+  return `${minutes}分 ${String(seconds).padStart(2, '0')}秒`;
 }
 
 export function formatReasoningHeader(
@@ -18,11 +18,11 @@ export function formatReasoningHeader(
 ): string {
   if (isThinking) {
     return elapsedMs !== undefined && elapsedMs !== null && elapsedMs > 0
-      ? `Thinking... ${formatReasoningDuration(elapsedMs)}`
-      : 'Thinking...';
+      ? `思考中... ${formatReasoningDuration(elapsedMs)}`
+      : '思考中...';
   }
   if (elapsedMs !== undefined && elapsedMs !== null && elapsedMs > 0) {
-    return `Thought for ${formatReasoningDuration(elapsedMs)}`;
+    return `用时 ${formatReasoningDuration(elapsedMs)}`;
   }
   return '思考过程';
 }

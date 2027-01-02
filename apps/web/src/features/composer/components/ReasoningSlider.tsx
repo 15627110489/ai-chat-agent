@@ -38,12 +38,9 @@ export function ReasoningSlider() {
       aria-valuenow={index}
       aria-valuetext={`${meta.label} — ${meta.description}`}
       onKeyDown={handleKeyDown}
-      className="flex items-center gap-2 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-1 text-xs text-[var(--text-primary)]"
+      className="flex w-full items-center justify-center py-1 text-xs text-[var(--text-primary)] outline-none"
     >
-      <span className="shrink-0 text-[11px] font-medium text-[var(--text-secondary)]">
-        {meta.label}
-      </span>
-      <div className="relative flex h-4 w-20 items-center">
+      <div className="relative flex h-5 w-44 items-center">
         <div className="h-1 w-full rounded-[var(--radius-pill)] bg-[var(--border-default)]">
           <div
             className="h-1 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] transition-all"
@@ -63,7 +60,7 @@ export function ReasoningSlider() {
                 onClick={() => setReasoningTier(item.tier)}
                 className={`rounded-[var(--radius-pill)] transition ${
                   active
-                    ? 'h-3 w-3 bg-[var(--accent-primary)] shadow-[var(--shadow-sm)]'
+                    ? 'h-3.5 w-3.5 bg-[var(--accent-primary)] shadow-[var(--shadow-sm)]'
                     : itemIdx < index
                       ? 'h-2 w-2 bg-[var(--accent-primary)]'
                       : 'h-2 w-2 bg-[var(--border-strong)] hover:bg-[var(--text-secondary)]'

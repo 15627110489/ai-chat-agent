@@ -1,7 +1,7 @@
 import type { Message, MessagePart, SSEEvent } from '@app/contracts';
 import { create } from 'zustand';
 
-interface StreamingState {
+export interface StreamingState {
   isStreaming: boolean;
   turnId: string | null;
   statusMessage: string;

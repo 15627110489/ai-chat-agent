@@ -12,9 +12,9 @@ describe('theme helpers', () => {
     expect(resolveInitialTheme('sepia', 'light')).toBe('light');
   });
 
-  it('defaults to dark when both sources are missing or invalid', () => {
-    expect(resolveInitialTheme(null, null)).toBe('dark');
-    expect(resolveInitialTheme('unknown', 'system')).toBe('dark');
+  it('defaults to light when both sources are missing or invalid', () => {
+    expect(resolveInitialTheme(null, null)).toBe('light');
+    expect(resolveInitialTheme('unknown', 'system')).toBe('light');
   });
 
   it('toggles cleanly between dark and light', () => {

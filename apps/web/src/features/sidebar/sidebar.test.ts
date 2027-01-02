@@ -70,16 +70,16 @@ describe('sidebar grouping & store', () => {
 
   it('manages mode, collapse, and search transitions in useSidebarStore', () => {
     const store = useSidebarStore.getState();
-    expect(store.mode).toBe('chatgpt');
+    expect(store.mode).toBe('codex');
     expect(store.collapsed).toBe(false);
 
-    store.setMode('codex');
+    store.setMode('chatgpt');
     store.toggleCollapsed();
     store.toggleSearch();
     store.setSearchQuery('test');
 
     let next = useSidebarStore.getState();
-    expect(next.mode).toBe('codex');
+    expect(next.mode).toBe('chatgpt');
     expect(next.collapsed).toBe(true);
     expect(next.searchOpen).toBe(true);
     expect(next.searchQuery).toBe('test');

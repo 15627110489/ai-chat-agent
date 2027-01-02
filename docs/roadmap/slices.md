@@ -24,7 +24,7 @@
 
 | 编号 | 切片名 | 核心授权 | 目标能力（100% 对齐最新版桌面客户端全流程） | 主要改动范围 |
 | :--- | :--- | :--- | :--- | :--- |
-| **S11** | `light-desktop-reskin` | `RFC-003` | **纯前端最新浅色视觉换肤（零假控件）**：Light 默认主题、`Codex ⌄` 无框下拉与双模式侧栏过滤、文件夹无竖线缩进树（超 5 条 `展开显示`）、`#EAF2FF` 冰蓝长消息折叠气泡、无框 `用时 X秒 ›` 思考链、无竖线表格、`22px` 悬浮输入框、右下 5 节点蓝色滑块上弹浮层、`#DC4C3E` 沙盒盾牌、`#1D63ED` 皇家蓝发送圆钮 | `apps/web/src/core/styles/`、`apps/web/src/core/components/`、`apps/web/src/features/{sidebar,composer,chat-stream,canvas}/` |
+| **S11** | `light-desktop-reskin` | `RFC-003` | ✅ **纯前端最新浅色视觉换肤（零假控件）**：Light 默认主题、`Codex ⌄` 无框下拉与双模式侧栏过滤、文件夹无竖线缩进树（超 5 条 `展开显示`）、`#EAF2FF` 冰蓝长消息折叠气泡、无框 `用时 X秒 ›` 思考链、无竖线表格、`22px` 悬浮输入框、右下 5 节点蓝色滑块上弹浮层、`#DC4C3E` 沙盒盾牌、`#1D63ED` 皇家蓝发送圆钮 | `apps/web/src/core/styles/`、`apps/web/src/core/components/`、`apps/web/src/features/{sidebar,composer,chat-stream,canvas}/` |
 | **S12** | `fullpage-settings-and-models` | `RFC-004` | **全窗口双栏设置页与会话级模型切换器**：将设置弹窗升级为带 `← 返回` 与搜索框的全屏双栏设置页；新增 `GET /api/providers/models` 与单轮 `model` 参数落库；右下滑块浮层底部挂载真实模型选择器；相邻两轮模型变化时自动渲染 `模型已从 A 更改为 B` 分割线 | `packages/contracts/`、`apps/server/src/core/`、`apps/web/src/features/{settings,composer,chat-stream}/` |
 | **S13** | `desktop-chrome-and-capture` | `RFC-005` | **Electron 无边框自定义菜单栏与截屏直传**：桌面无边框顶栏集成真实可用的 `< >` 视图前进后退与 `文件 / 编辑 / 视图 / 帮助` 菜单（缩放、全屏、打开目录、快捷键面板）；`+` 菜单挂载真实 `截屏` 动作并通过 `/api/attachments` 自动生成缩略图芯片 | `packages/contracts/src/core/desktop.ts`、`apps/desktop/src/`、`apps/web/src/features/desktop-chrome/` |
 | **S14** | `plus-skills-slash-mentions` | `no` | **`+` 技能菜单、`/` 全指令面板与 `@` 工作区引用**：升级 `+` 菜单整合文件上传、截屏与已启用 MCP/Skills 列表；扩展 `/` 指令（`/MCP`、`/状态`、`/权限`、`/新聊天`、`/推理`、`/分支`）；输入 `@` 检索并挂载当前项目真实文件与历史会话上下文 | `apps/server/src/features/projects/`、`apps/web/src/features/{slash-tools,mentions}/` |

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Loader2, Sparkles } from 'lucide-react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 
 interface ReasoningCardProps {
@@ -14,10 +14,10 @@ function formatElapsed(elapsedMs?: number | null): string | null {
   }
   const seconds = Math.max(0.1, elapsedMs / 1000);
   if (seconds < 60) {
-    return `${seconds.toFixed(1)}s`;
+    return `${seconds.toFixed(1)}秒`;
   }
   const totalSeconds = Math.floor(seconds);
-  return `${Math.floor(totalSeconds / 60)}m ${String(totalSeconds % 60).padStart(2, '0')}s`;
+  return `${Math.floor(totalSeconds / 60)}分 ${String(totalSeconds % 60).padStart(2, '0')}秒`;
 }
 
 export function ReasoningCard({
@@ -30,33 +30,26 @@ export function ReasoningCard({
   const formatted = formatElapsed(elapsedMs);
   const label = isStreaming
     ? formatted
-      ? `Thinking... ${formatted}`
-      : 'Thinking...'
+      ? `思考中... ${formatted}`
+      : '思考中...'
     : formatted
-      ? `Thought for ${formatted}`
+      ? `用时 ${formatted}`
       : '思考过程';
 
   return (
-    <div
-      data-testid="reasoning-card"
-      className="mb-2 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-    >
+    <div data-testid="reasoning-card" className="mb-1.5">
       <button
         type="button"
         data-testid="reasoning-toggle"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+        className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-xs)] px-1 text-left text-[12.5px] text-[var(--text-tertiary)] transition hover:text-[var(--text-secondary)]"
       >
-        {isStreaming ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--status-info)]" />
-        ) : (
-          <Sparkles className="h-3.5 w-3.5 text-[var(--status-warning)]" />
-        )}
-        <span className="tabular-nums font-medium">{label}</span>
-        <span className="ml-auto">
-          {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-        </span>
+        {isStreaming ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+        <span className="tabular-nums">{label}</span>
+        <ChevronRight
+          className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
+        />
       </button>
       <div
         className={`grid transition-[grid-template-rows] duration-200 ${
@@ -64,10 +57,8 @@ export function ReasoningCard({
         }`}
       >
         <div className="overflow-hidden">
-          <div className="border-t border-[var(--border-subtle)] px-3 py-2">
-            <div className="border-l-2 border-[var(--border-default)] pl-3 text-xs leading-relaxed whitespace-pre-wrap text-[var(--text-secondary)]">
-              {text}
-            </div>
+          <div className="mt-1 mb-2 ml-1.5 border-l-2 border-[var(--border-strong)] pl-3 text-[13px] leading-relaxed whitespace-pre-wrap text-[var(--text-secondary)]">
+            {text}
           </div>
         </div>
       </div>

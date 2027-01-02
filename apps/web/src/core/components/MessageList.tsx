@@ -101,43 +101,15 @@ export function MessageList({
     }
   }, [autoScroll, branchMessages.length, streamingParts.length, isStreaming]);
 
-  if (branchMessages.length === 0 && !isStreaming) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center px-6 text-center text-[var(--text-secondary)]">
-        <h2 className="mb-2 text-2xl font-semibold text-[var(--text-primary)]">今天想做点什么？</h2>
-        <p className="max-w-md text-xs leading-relaxed text-[var(--text-tertiary)]">
-          支持纯 TS 微内核 + Codex SDK 单引擎流式对话、思考链折叠、工具卡片与树形分支。
-          在 Mock 模式下可尝试{' '}
-          <code className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-primary)]">
-            /mock-reasoning
-          </code>
-          、
-          <code className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-primary)]">
-            /mock-tools
-          </code>
-          、
-          <code className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-primary)]">
-            /mock-canvas
-          </code>
-          、
-          <code className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-primary)]">
-            /mock-error
-          </code>
-          。
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
         onWheel={handleWheel}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 py-6"
+        className="flex-1 overflow-y-auto px-6 py-6"
       >
-        <div className="mx-auto flex max-w-3xl flex-col gap-5">
+        <div className="mx-auto flex max-w-[740px] flex-col gap-6">
           {branchMessages.map((msg) => (
             <MessageBubble
               key={msg.id}
@@ -163,9 +135,9 @@ export function MessageList({
                 />
               ))}
               {streamingParts.length === 0 ? (
-                <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <div className="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>{statusMessage || '正在思考…'}</span>
+                  <span>{statusMessage || '思考中...'}</span>
                 </div>
               ) : (
                 <span

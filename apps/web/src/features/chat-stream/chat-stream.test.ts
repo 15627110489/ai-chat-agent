@@ -8,15 +8,15 @@ import {
 
 describe('chat-stream helpers', () => {
   it('formats reasoning durations for tabular-nums display', () => {
-    expect(formatReasoningDuration(20)).toBe('0.1s');
-    expect(formatReasoningDuration(4230)).toBe('4.2s');
-    expect(formatReasoningDuration(62_000)).toBe('1m 02s');
+    expect(formatReasoningDuration(20)).toBe('0.1秒');
+    expect(formatReasoningDuration(4230)).toBe('4.2秒');
+    expect(formatReasoningDuration(62_000)).toBe('1分 02秒');
   });
 
   it('formats reasoning headers for thinking and completed states', () => {
-    expect(formatReasoningHeader(true)).toBe('Thinking...');
-    expect(formatReasoningHeader(true, 1400)).toBe('Thinking... 1.4s');
-    expect(formatReasoningHeader(false, 4200)).toBe('Thought for 4.2s');
+    expect(formatReasoningHeader(true)).toBe('思考中...');
+    expect(formatReasoningHeader(true, 1400)).toBe('思考中... 1.4秒');
+    expect(formatReasoningHeader(false, 4200)).toBe('用时 4.2秒');
     expect(formatReasoningHeader(false, null)).toBe('思考过程');
   });
 
@@ -24,9 +24,9 @@ describe('chat-stream helpers', () => {
     expect(formatTokenUsageLabel(undefined)).toBeNull();
     expect(formatTokenUsageLabel({ total_tokens: 0, duration_ms: 0 })).toBeNull();
     expect(formatTokenUsageLabel({ total_tokens: 42 })).toBe('42 tokens');
-    expect(formatTokenUsageLabel({ duration_ms: 1200 })).toBe('1.2s');
+    expect(formatTokenUsageLabel({ duration_ms: 1200 })).toBe('1.2秒');
     expect(formatTokenUsageLabel({ total_tokens: 42, duration_ms: 1200 })).toBe(
-      '42 tokens · 1.2s',
+      '42 tokens · 1.2秒',
     );
   });
 

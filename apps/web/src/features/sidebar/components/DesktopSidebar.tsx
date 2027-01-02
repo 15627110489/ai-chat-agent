@@ -1,11 +1,14 @@
 import type { SessionSummary } from '@app/contracts';
 import {
-  MessageSquarePlus,
+  Moon,
   PanelLeftClose,
   Search,
   Settings,
+  SquarePen,
+  Sun,
 } from 'lucide-react';
-import { groupCodexSessions, groupSessionsForSidebar } from '../grouping';
+import type { ReactNode } from 'react';
+import { groupSessionsForSidebar } from '../grouping';
 import { useSidebarStore } from '../store';
 import { SidebarModeSwitcher } from './SidebarModeSwitcher';
 import { SidebarProjectsSection, type SidebarProjectItem } from './SidebarProjectsSection';
@@ -16,7 +19,9 @@ interface DesktopSidebarProps {
   currentSessionId: string | null;
   engineMode: string;
   isStreaming: boolean;
+  theme: 'light' | 'dark';
   projects?: SidebarProjectItem[];
+  extraNav?: ReactNode;
   onNewSession: () => void;
   onNewProjectSession?: (projectId: string) => void;
   onOpenProjectsModal?: () => void;
@@ -24,15 +29,26 @@ interface DesktopSidebarProps {
   onTogglePin: (session: SessionSummary) => void;
   onRenameSession: (sessionId: string, title: string) => void;
   onDeleteSession: (sessionId: string) => void;
+  onToggleTheme: () => void;
   onOpenSettings: () => void;
 }
+
+const TIME_LABEL_ZH: Record<string, string> = {
+  Today: '今天',
+  Yesterday: '昨天',
+  'Previous 7 Days': '过去 7 天',
+  'Previous 30 Days': '过去 30 天',
+  Older: '更早',
+};
 
 export function DesktopSidebar({
   sessions,
   currentSessionId,
   engineMode,
   isStreaming,
+  theme,
   projects = [],
+  extraNav,
   onNewSession,
   onNewProjectSession,
   onOpenProjectsModal,
@@ -40,6 +56,7 @@ export function DesktopSidebar({
   onTogglePin,
   onRenameSession,
   onDeleteSession,
+  onToggleTheme,
   onOpenSettings,
 }: DesktopSidebarProps) {
   const {
@@ -60,30 +77,25 @@ export function DesktopSidebar({
   }
 
   const grouped = groupSessionsForSidebar(sessions, { query: searchQuery });
-  const codexGroups = groupCodexSessions(sessions, searchQuery, currentSessionId, isStreaming);
+  const flatRecent = sessions
+    .filter((s) => !s.is_archived && !s.is_pinned)
+    .filter((s) => !searchQuery.trim() || s.title.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 
   return (
     <aside
       data-testid="sidebar-root"
-      className="flex h-full w-[260px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]"
+      className="flex h-full w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]"
     >
-      <div className="space-y-2 px-2 pt-2 pb-2">
-        <div className="flex h-9 items-center justify-between px-1">
-          <button
-            type="button"
-            data-testid="sidebar-toggle-btn"
-            onClick={toggleCollapsed}
-            title="收起侧边栏"
-            className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-          >
-            <PanelLeftClose className="h-4 w-4" />
-          </button>
-          <div className="flex items-center gap-1">
+      <div className="space-y-1 px-2.5 pt-2.5 pb-1">
+        <div className="flex h-8 items-center justify-between">
+          <SidebarModeSwitcher mode={mode} onChange={setMode} />
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={toggleSearch}
               title="搜索对话"
-              className={`rounded-[var(--radius-sm)] p-1.5 hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] ${
+              className={`flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] ${
                 searchOpen
                   ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]'
                   : 'text-[var(--text-secondary)]'
@@ -93,17 +105,27 @@ export function DesktopSidebar({
             </button>
             <button
               type="button"
-              data-testid="new-chat-btn"
-              onClick={onNewSession}
-              title="新建对话"
-              className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+              data-testid="sidebar-toggle-btn"
+              onClick={toggleCollapsed}
+              title="收起侧边栏"
+              className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
             >
-              <MessageSquarePlus className="h-4 w-4" />
+              <PanelLeftClose className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <SidebarModeSwitcher mode={mode} onChange={setMode} />
+        <button
+          type="button"
+          data-testid="new-chat-btn"
+          onClick={onNewSession}
+          className="flex h-8 w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+        >
+          <SquarePen className="h-4 w-4 text-[var(--text-secondary)]" />
+          <span>新聊天</span>
+        </button>
+
+        {extraNav}
 
         {searchOpen ? (
           <input
@@ -112,35 +134,36 @@ export function DesktopSidebar({
             placeholder="搜索对话标题…"
             aria-label="搜索对话"
             autoFocus
-            className="h-8 w-full rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] outline-none focus:border-[var(--border-strong)]"
+            className="mt-1 h-8 w-full rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] outline-none focus:border-[var(--border-strong)]"
           />
         ) : null}
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-2 pb-3">
-        {mode === 'chatgpt' ? (
-          <>
-            {grouped.pinned.length > 0 ? (
-              <section>
-                <div className="px-2.5 pt-2 pb-1 text-xs font-medium text-[var(--text-tertiary)]">
-                  Pinned
-                </div>
-                <div className="space-y-0.5">
-                  {grouped.pinned.map((session) => (
-                    <SidebarSessionRow
-                      key={session.id}
-                      session={session}
-                      active={session.id === currentSessionId}
-                      onSelect={onSelectSession}
-                      onTogglePin={onTogglePin}
-                      onRename={onRenameSession}
-                      onDelete={onDeleteSession}
-                    />
-                  ))}
-                </div>
-              </section>
-            ) : null}
+      <div className="flex-1 space-y-2 overflow-y-auto px-2 pb-3">
+        {grouped.pinned.length > 0 ? (
+          <section>
+            <div className="px-2 pt-2 pb-1 text-[12px] font-medium text-[var(--text-tertiary)]">
+              置顶
+            </div>
+            <div className="space-y-0.5">
+              {grouped.pinned.map((session) => (
+                <SidebarSessionRow
+                  key={session.id}
+                  session={session}
+                  active={session.id === currentSessionId}
+                  running={isStreaming && session.id === currentSessionId}
+                  onSelect={onSelectSession}
+                  onTogglePin={onTogglePin}
+                  onRename={onRenameSession}
+                  onDelete={onDeleteSession}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
+        {mode === 'codex' ? (
+          <>
             <SidebarProjectsSection
               expanded={projectsExpanded}
               projects={projects}
@@ -157,8 +180,8 @@ export function DesktopSidebar({
 
             {grouped.recent.map((bucket) => (
               <section key={bucket.key}>
-                <div className="px-2.5 pt-2 pb-1 text-xs font-medium text-[var(--text-tertiary)]">
-                  {bucket.label}
+                <div className="px-2 pt-2 pb-1 text-[12px] font-medium text-[var(--text-tertiary)]">
+                  {TIME_LABEL_ZH[bucket.label] ?? bucket.label}
                 </div>
                 <div className="space-y-0.5">
                   {bucket.sessions.map((session) => (
@@ -166,6 +189,7 @@ export function DesktopSidebar({
                       key={session.id}
                       session={session}
                       active={session.id === currentSessionId}
+                      running={isStreaming && session.id === currentSessionId}
                       onSelect={onSelectSession}
                       onTogglePin={onTogglePin}
                       onRename={onRenameSession}
@@ -177,78 +201,50 @@ export function DesktopSidebar({
             ))}
           </>
         ) : (
-          <>
-            <section>
-              <div className="px-2.5 pt-2 pb-1 text-xs font-medium text-[var(--text-tertiary)]">
-                Active Tasks
-              </div>
-              {codexGroups.activeTasks.length > 0 ? (
-                <div className="space-y-0.5">
-                  {codexGroups.activeTasks.map((session) => (
-                    <SidebarSessionRow
-                      key={session.id}
-                      session={session}
-                      active={session.id === currentSessionId}
-                      showSandboxBadge
-                      running
-                      onSelect={onSelectSession}
-                      onTogglePin={onTogglePin}
-                      onRename={onRenameSession}
-                      onDelete={onDeleteSession}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="px-2.5 py-1 text-xs text-[var(--text-tertiary)]">
-                  当前无运行中任务
-                </div>
-              )}
-            </section>
-
-            <section>
-              <div className="px-2.5 pt-2 pb-1 text-xs font-medium text-[var(--text-tertiary)]">
-                Worktrees / Sessions
-              </div>
-              <div className="space-y-0.5">
-                {codexGroups.worktreeSessions.map((session) => (
-                  <SidebarSessionRow
-                    key={session.id}
-                    session={session}
-                    active={session.id === currentSessionId}
-                    showSandboxBadge
-                    onSelect={onSelectSession}
-                    onTogglePin={onTogglePin}
-                    onRename={onRenameSession}
-                    onDelete={onDeleteSession}
-                  />
-                ))}
-              </div>
-            </section>
-          </>
+          <section>
+            <div className="px-2 pt-2 pb-1 text-[12px] font-medium text-[var(--text-tertiary)]">
+              聊天记录
+            </div>
+            <div className="space-y-0.5">
+              {flatRecent.map((session) => (
+                <SidebarSessionRow
+                  key={session.id}
+                  session={session}
+                  active={session.id === currentSessionId}
+                  running={isStreaming && session.id === currentSessionId}
+                  onSelect={onSelectSession}
+                  onTogglePin={onTogglePin}
+                  onRename={onRenameSession}
+                  onDelete={onDeleteSession}
+                />
+              ))}
+            </div>
+          </section>
         )}
       </div>
 
-      <div className="flex h-[52px] shrink-0 items-center gap-2 border-t border-[var(--border-subtle)] px-2.5">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-codex-subtle)] text-xs font-semibold text-[var(--accent-codex)]">
-          AI
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-medium text-[var(--text-primary)]">
-            AI Chat Agent
-          </div>
-          <div className="flex items-center gap-1 truncate text-[11px] text-[var(--text-tertiary)]">
-            <span className="h-1.5 w-1.5 rounded-[var(--radius-pill)] bg-[var(--status-success)]" />
-            <span>{engineMode === 'mock' ? 'Mock · Replay' : 'Codex SDK · Ready'}</span>
-          </div>
-        </div>
+      <div className="flex h-12 shrink-0 items-center gap-1 border-t border-[var(--border-subtle)] px-2">
         <button
           type="button"
           data-testid="settings-button"
           onClick={onOpenSettings}
-          title="设置与引擎状态"
-          className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+          title="设置"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-[13px] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
         >
-          <Settings className="h-4 w-4" />
+          <Settings className="h-4 w-4 shrink-0" />
+          <span className="truncate font-medium text-[var(--text-primary)]">设置</span>
+          <span className="ml-auto shrink-0 text-[11px] text-[var(--text-tertiary)]">
+            {engineMode === 'mock' ? 'Mock' : 'Codex'}
+          </span>
+        </button>
+        <button
+          type="button"
+          data-testid="theme-toggle-btn"
+          onClick={onToggleTheme}
+          title={theme === 'dark' ? '切换浅色主题' : '切换深色主题'}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
       </div>
     </aside>

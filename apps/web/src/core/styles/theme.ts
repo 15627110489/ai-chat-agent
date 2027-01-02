@@ -13,12 +13,12 @@ export function resolveInitialTheme(stored: string | null, domAttr: string | nul
   if (isThemeMode(domAttr)) {
     return domAttr;
   }
-  return 'dark';
+  return 'light';
 }
 
 export function getInitialTheme(): ThemeMode {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return 'dark';
+    return 'light';
   }
   let stored: string | null = null;
   try {

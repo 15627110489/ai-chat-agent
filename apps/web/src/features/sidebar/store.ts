@@ -17,7 +17,7 @@ interface SidebarState {
 }
 
 const INITIAL_STATE = {
-  mode: 'chatgpt' as SidebarMode,
+  mode: 'codex' as SidebarMode,
   collapsed: false,
   searchOpen: false,
   searchQuery: '',
