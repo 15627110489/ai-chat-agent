@@ -21,7 +21,14 @@ export const DesktopCaptureSourceSchema = z.object({
 });
 export type DesktopCaptureSource = z.infer<typeof DesktopCaptureSourceSchema>;
 
+export const DesktopScreenshotResultSchema = z.object({
+  name: z.string().min(1),
+  dataUrl: z.string().startsWith('data:image/png;base64,'),
+});
+export type DesktopScreenshotResult = z.infer<typeof DesktopScreenshotResultSchema>;
+
 export type DesktopWindowAction = 'minimize' | 'maximize' | 'close';
+export type DesktopZoomAction = 'in' | 'out' | 'reset';
 
 export interface DesktopApi {
   getServerConfig(): Promise<DesktopServerConfig>;
@@ -29,6 +36,11 @@ export interface DesktopApi {
   toggleQuickChat(): Promise<boolean>;
   promoteQuickChatToMain(draftText?: string): Promise<void>;
   captureScreenSources(): Promise<DesktopCaptureSource[]>;
+  captureScreenPng(): Promise<DesktopScreenshotResult | null>;
+  pickWorkspaceDirectory(): Promise<string | null>;
+  setZoomAction(action: DesktopZoomAction): Promise<number>;
+  toggleFullScreen(): Promise<boolean>;
+  toggleDevTools(): Promise<void>;
   getPlatform(): string;
   windowControl(action: DesktopWindowAction): Promise<void>;
 }

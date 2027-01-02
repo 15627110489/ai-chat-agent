@@ -122,13 +122,28 @@ export function ProjectsModal({ onNewProjectSession }: ProjectsModalProps) {
               placeholder="简短说明（可选）"
               className={inputClass}
             />
-            <input
-              data-testid="project-workspace-input"
-              value={workspacePath}
-              onChange={(e) => setWorkspacePath(e.target.value)}
-              placeholder="绑定本地工作区目录（可选，如 J:\my-repo）"
-              className={inputClass}
-            />
+            <div className="flex items-center gap-2">
+              <input
+                data-testid="project-workspace-input"
+                value={workspacePath}
+                onChange={(e) => setWorkspacePath(e.target.value)}
+                placeholder="绑定本地工作区目录（可选，如 J:\my-repo）"
+                className={inputClass}
+              />
+              {typeof window !== 'undefined' && window.desktopApi ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void window.desktopApi?.pickWorkspaceDirectory().then((dir) => {
+                      if (dir) setWorkspacePath(dir);
+                    })
+                  }
+                  className="shrink-0 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+                >
+                  选择…
+                </button>
+              ) : null}
+            </div>
             <textarea
               data-testid="project-prompt-input"
               value={systemPrompt}

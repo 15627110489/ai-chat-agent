@@ -14,6 +14,11 @@ export const DESKTOP_IPC_CHANNELS = {
   toggleQuickChat: 'desktop:toggle-quick-chat',
   promoteQuickChat: 'desktop:promote-quick-chat',
   captureSources: 'desktop:capture-sources',
+  captureScreenPng: 'desktop:capture-screen-png',
+  pickWorkspaceDirectory: 'desktop:pick-workspace-directory',
+  setZoomAction: 'desktop:set-zoom-action',
+  toggleFullScreen: 'desktop:toggle-fullscreen',
+  toggleDevTools: 'desktop:toggle-devtools',
   windowControl: 'desktop:window-control',
 } as const;
 

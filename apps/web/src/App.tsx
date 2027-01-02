@@ -16,6 +16,7 @@ import {
   tierToReasoningEffort,
   useComposerStore,
 } from './features/composer';
+import { DesktopTitleBar, useNavHistoryStore } from './features/desktop-chrome';
 import { registerMcpSlots } from './features/mcp';
 import { registerMemorySlots } from './features/memory';
 import { ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
@@ -50,6 +51,7 @@ export function App() {
   const loadProjects = useProjectsStore((s) => s.loadProjects);
   const setProjectsModalOpen = useProjectsStore((s) => s.setModalOpen);
   const setActiveProjectId = useProjectsStore((s) => s.setActiveProjectId);
+  const pushHistory = useNavHistoryStore((s) => s.push);
   const slash = useSlashComposer();
 
   const [activeView, setActiveView] = useState<'workspace' | 'settings'>('workspace');
@@ -85,6 +87,12 @@ export function App() {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (ws.currentSessionId) {
+      pushHistory(ws.currentSessionId);
+    }
+  }, [pushHistory, ws.currentSessionId]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -145,7 +153,17 @@ export function App() {
   }
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <DesktopTitleBar
+        onNewSession={() => void ws.createSession()}
+        onOpenDirectoryProject={() => setProjectsModalOpen(true)}
+        onOpenSettings={() => setActiveView('settings')}
+        onToggleSidebar={toggleSidebar}
+        onToggleWorkbench={toggleCanvasOpen}
+        onToggleTheme={() => setTheme((prev) => toggleTheme(prev))}
+        onNavigateSession={(id) => void ws.loadSession(id)}
+      />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
       <DesktopSidebar
         sessions={ws.sessions}
         currentSessionId={ws.currentSessionId}
@@ -210,6 +228,7 @@ export function App() {
       </main>
 
       <CanvasRightRail />
+      </div>
       <ProjectsModal onNewProjectSession={(projectId) => void ws.createSession(projectId)} />
     </div>
   );

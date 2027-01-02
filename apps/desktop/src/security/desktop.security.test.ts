@@ -27,8 +27,13 @@ describe('Desktop security policy & preload audit', () => {
     const source = fs.readFileSync(preloadPath, 'utf8');
 
     expect(source).toContain("contextBridge.exposeInMainWorld('desktopApi'");
+    expect(source).toContain('desktop:capture-screen-png');
+    expect(source).toContain('desktop:pick-workspace-directory');
+    expect(source).toContain('desktop:set-zoom-action');
     expect(source).not.toContain('node:fs');
     expect(source).not.toContain('child_process');
+    expect(source).not.toContain('exec(');
+    expect(source).not.toContain('readFile');
     expect(source).not.toContain('process.env');
     expect(source).not.toContain('eval(');
     expect(source).not.toContain('new Function');

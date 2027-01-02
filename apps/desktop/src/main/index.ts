@@ -1,7 +1,12 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { DesktopCaptureSource, DesktopWindowAction } from '@app/contracts';
-import { app, desktopCapturer, globalShortcut, ipcMain, shell } from 'electron';
+import type {
+  DesktopCaptureSource,
+  DesktopScreenshotResult,
+  DesktopWindowAction,
+  DesktopZoomAction,
+} from '@app/contracts';
+import { app, desktopCapturer, dialog, globalShortcut, ipcMain, shell } from 'electron';
 import { DESKTOP_IPC_CHANNELS, isAllowedExternalUrl } from '../security/policy.js';
 import { ServerManager } from './serverManager.js';
 import {
@@ -25,6 +30,23 @@ const serverManager = new ServerManager({
 
 let windows: DesktopWindows | null = null;
 
+function toggleQuickChatWindow(): boolean {
+  if (!windows) return false;
+  if (!windows.quickChat || windows.quickChat.isDestroyed()) {
+    windows.quickChat = createQuickChatWindow(preloadPath, rendererUrl);
+    windows.quickChat.show();
+    windows.quickChat.focus();
+    return true;
+  }
+  if (windows.quickChat.isVisible()) {
+    windows.quickChat.hide();
+    return false;
+  }
+  windows.quickChat.show();
+  windows.quickChat.focus();
+  return true;
+}
+
 function registerIpcHandlers(): void {
   ipcMain.handle(DESKTOP_IPC_CHANNELS.getServerConfig, () => ({
     baseUrl: serverManager.baseUrl,
@@ -32,31 +54,12 @@ function registerIpcHandlers(): void {
   }));
 
   ipcMain.handle(DESKTOP_IPC_CHANNELS.openExternal, async (_event, rawUrl: unknown) => {
-    if (typeof rawUrl !== 'string' || !isAllowedExternalUrl(rawUrl)) {
-      return false;
-    }
+    if (typeof rawUrl !== 'string' || !isAllowedExternalUrl(rawUrl)) return false;
     await shell.openExternal(rawUrl);
     return true;
   });
 
-  ipcMain.handle(DESKTOP_IPC_CHANNELS.toggleQuickChat, () => {
-    if (!windows) {
-      return false;
-    }
-    if (!windows.quickChat || windows.quickChat.isDestroyed()) {
-      windows.quickChat = createQuickChatWindow(preloadPath, rendererUrl);
-      windows.quickChat.show();
-      windows.quickChat.focus();
-      return true;
-    }
-    if (windows.quickChat.isVisible()) {
-      windows.quickChat.hide();
-      return false;
-    }
-    windows.quickChat.show();
-    windows.quickChat.focus();
-    return true;
-  });
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.toggleQuickChat, () => toggleQuickChatWindow());
 
   ipcMain.handle(DESKTOP_IPC_CHANNELS.promoteQuickChat, (_event, draftText: unknown) => {
     if (windows) {
@@ -76,10 +79,56 @@ function registerIpcHandlers(): void {
     }));
   });
 
-  ipcMain.handle(DESKTOP_IPC_CHANNELS.windowControl, (_event, action: unknown) => {
-    if (!windows || windows.main.isDestroyed()) {
-      return;
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.captureScreenPng, async (): Promise<DesktopScreenshotResult | null> => {
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: { width: 1920, height: 1080 },
+    });
+    const primary = sources[0];
+    if (!primary) return null;
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    return {
+      name: `screenshot-${stamp}.png`,
+      dataUrl: primary.thumbnail.toDataURL(),
+    };
+  });
+
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.pickWorkspaceDirectory, async (): Promise<string | null> => {
+    const result = windows
+      ? await dialog.showOpenDialog(windows.main, { properties: ['openDirectory', 'createDirectory'] })
+      : await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] });
+    return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
+
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.setZoomAction, (_event, action: unknown): number => {
+    if (!windows || windows.main.isDestroyed()) return 0;
+    const wc = windows.main.webContents;
+    const zoomAction = action as DesktopZoomAction;
+    if (zoomAction === 'reset') {
+      wc.setZoomLevel(0);
+      return 0;
     }
+    const next = Math.max(-3, Math.min(3, wc.getZoomLevel() + (zoomAction === 'in' ? 0.5 : -0.5)));
+    wc.setZoomLevel(next);
+    return next;
+  });
+
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.toggleFullScreen, (): boolean => {
+    if (!windows || windows.main.isDestroyed()) return false;
+    const next = !windows.main.isFullScreen();
+    windows.main.setFullScreen(next);
+    return next;
+  });
+
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.toggleDevTools, (): void => {
+    if (!windows || windows.main.isDestroyed()) return;
+    if (process.env.NODE_ENV !== 'production') {
+      windows.main.webContents.toggleDevTools();
+    }
+  });
+
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.windowControl, (_event, action: unknown) => {
+    if (!windows || windows.main.isDestroyed()) return;
     const winAction = action as DesktopWindowAction;
     if (winAction === 'minimize') windows.main.minimize();
     if (winAction === 'maximize') {
@@ -97,21 +146,7 @@ async function bootstrap(): Promise<void> {
   registerIpcHandlers();
   const main = createMainWindow(preloadPath, rendererUrl);
   windows = { main, quickChat: null };
-
-  globalShortcut.register('Alt+Space', () => {
-    if (!windows) return;
-    if (!windows.quickChat || windows.quickChat.isDestroyed()) {
-      windows.quickChat = createQuickChatWindow(preloadPath, rendererUrl);
-      windows.quickChat.show();
-      windows.quickChat.focus();
-      return;
-    }
-    if (windows.quickChat.isVisible()) windows.quickChat.hide();
-    else {
-      windows.quickChat.show();
-      windows.quickChat.focus();
-    }
-  });
+  globalShortcut.register('Alt+Space', () => toggleQuickChatWindow());
 }
 
 void app.whenReady().then(() => bootstrap());
