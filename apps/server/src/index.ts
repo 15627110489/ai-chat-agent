@@ -23,6 +23,7 @@ async function main(): Promise<void> {
     uploadsDir,
     logFilePath,
     isDev,
+    desktopAuthToken: isMock ? undefined : process.env.DESKTOP_AUTH_TOKEN,
   });
 
   const shutdown = async () => {

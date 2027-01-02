@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -20,8 +21,9 @@ import { SettingsService } from '../services/settingsService.js';
 import { registerMcpFeature } from '../../features/mcp/index.js';
 import { registerMemoryFeature } from '../../features/memory/index.js';
 import { registerProjectsFeature } from '../../features/projects/index.js';
+import { ErrorCode } from '@app/contracts';
 import { DevLogger, registerDevLogRoute } from './devLogger.js';
-import { handleFastifyError } from './errors.js';
+import { AppError, handleFastifyError } from './errors.js';
 
 export interface BuildServerOptions {
   db: AppDb;
@@ -30,6 +32,13 @@ export interface BuildServerOptions {
   uploadsDir: string;
   logFilePath: string | null;
   isDev: boolean;
+  desktopAuthToken?: string;
+}
+
+function isTokenEqual(expected: string, actual: string): boolean {
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(actual, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export async function buildServer(options: BuildServerOptions): Promise<FastifyInstance> {
@@ -119,6 +128,24 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   app.setErrorHandler(handleFastifyError);
   await app.register(cors, { origin: true });
   await app.register(multipart, { limits: { fileSize: 25 * 1024 * 1024 } });
+
+  const desktopToken = options.desktopAuthToken?.trim();
+  if (desktopToken && options.mode !== 'mock') {
+    app.addHook('onRequest', async (request) => {
+      if (request.method === 'OPTIONS') {
+        return;
+      }
+      const pathname = request.url.split('?')[0] ?? '';
+      if (!pathname.startsWith('/api/') || (request.method === 'GET' && pathname === '/api/health')) {
+        return;
+      }
+      const header = request.headers['x-desktop-token'];
+      const presented = typeof header === 'string' ? header : '';
+      if (!presented || !isTokenEqual(desktopToken, presented)) {
+        throw new AppError(ErrorCode.UNAUTHORIZED, 'Invalid or missing X-Desktop-Token', 401);
+      }
+    });
+  }
 
   app.get('/api/health', async (_request, reply) => {
     return reply.send({ ok: true, mode: options.mode });

@@ -11,6 +11,7 @@ import type {
   SessionSummary,
   SessionUpdate,
 } from '@app/contracts';
+import { getDesktopAuthHeaders } from './desktopToken';
 
 export interface PersonalizationSettings {
   nickname: string;
@@ -21,9 +22,11 @@ export interface PersonalizationSettings {
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const authHeaders = await getDesktopAuthHeaders();
   const response = await fetch(url, {
     ...init,
     headers: {
+      ...authHeaders,
       ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(init?.headers ?? {}),
     },

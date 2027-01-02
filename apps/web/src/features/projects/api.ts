@@ -4,11 +4,14 @@ import type {
   ProjectUpdate,
   WorkspaceFilesResponse,
 } from '@app/contracts';
+import { getDesktopAuthHeaders } from '../../core/api/desktopToken';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const authHeaders = await getDesktopAuthHeaders();
   const response = await fetch(url, {
     ...init,
     headers: {
+      ...authHeaders,
       'Content-Type': 'application/json',
       ...(init?.headers ?? {}),
     },

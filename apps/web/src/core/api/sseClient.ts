@@ -1,4 +1,5 @@
 import { SSEEventSchema, type ChatRequest, type SSEEvent } from '@app/contracts';
+import { getDesktopAuthHeaders } from './desktopToken';
 
 export async function streamChat(
   sessionId: string,
@@ -9,7 +10,10 @@ export async function streamChat(
     onEvent: (event: SSEEvent) => void;
   },
 ): Promise<void> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {
+    ...(await getDesktopAuthHeaders()),
+    'Content-Type': 'application/json',
+  };
   if (options.temporaryChat) {
     headers['X-Temporary-Chat'] = '1';
   }
