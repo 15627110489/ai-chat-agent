@@ -23,11 +23,11 @@ export function Sidebar({
   onOpenSettings,
 }: SidebarProps) {
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950">
-      <div className="flex items-center justify-between border-b border-zinc-800 px-3 py-3">
+    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-3">
         <div>
-          <div className="text-sm font-semibold text-zinc-100">AI Chat Agent</div>
-          <div className="text-[11px] text-zinc-500">
+          <div className="text-sm font-semibold text-[var(--text-primary)]">AI Chat Agent</div>
+          <div className="text-[11px] text-[var(--text-tertiary)]">
             引擎：{engineMode === 'mock' ? 'Mock 回放' : 'Codex SDK'}
           </div>
         </div>
@@ -36,7 +36,7 @@ export function Sidebar({
           data-testid="new-session-button"
           onClick={onNewSession}
           title="新建对话"
-          className="rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-200 hover:bg-zinc-800"
+          className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
         >
           <MessageSquarePlus className="h-4 w-4" />
         </button>
@@ -49,10 +49,10 @@ export function Sidebar({
             <div
               key={session.id}
               data-testid="session-item"
-              className={`group flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs transition ${
+              className={`group flex items-center gap-1 rounded-[var(--radius-sm)] px-2.5 py-2 text-xs transition ${
                 active
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
+                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
               }`}
             >
               <button
@@ -67,7 +67,7 @@ export function Sidebar({
                 type="button"
                 onClick={() => onTogglePin(session)}
                 title={session.is_pinned ? '取消置顶' : '置顶'}
-                className="opacity-0 group-hover:opacity-100 hover:text-amber-300"
+                className="opacity-0 group-hover:opacity-100 hover:text-[var(--status-warning)]"
               >
                 <Pin className="h-3.5 w-3.5" />
               </button>
@@ -75,7 +75,7 @@ export function Sidebar({
                 type="button"
                 onClick={() => onDeleteSession(session.id)}
                 title="删除会话"
-                className="opacity-0 group-hover:opacity-100 hover:text-rose-400"
+                className="opacity-0 group-hover:opacity-100 hover:text-[var(--status-danger)]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -84,12 +84,12 @@ export function Sidebar({
         })}
       </div>
 
-      <div className="border-t border-zinc-800 p-2">
+      <div className="border-t border-[var(--border-subtle)] p-2">
         <button
           type="button"
           data-testid="settings-button"
           onClick={onOpenSettings}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-900"
+          className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
         >
           <Settings className="h-4 w-4" />
           <span>设置与引擎状态</span>

@@ -7,11 +7,25 @@
   #root {
     height: 100%;
     margin: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
 }
 
 .markdown-body p {
   margin: 0.45rem 0;
+}
+
+.markdown-body a {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+
+.markdown-body blockquote {
+  border-left: 3px solid var(--border-strong);
+  margin: 0.6rem 0;
+  padding-left: 0.75rem;
+  color: var(--text-secondary);
 }
 
 .markdown-body ul,
@@ -37,18 +51,56 @@
 
 .markdown-body th,
 .markdown-body td {
-  border: 1px solid rgb(63 63 70);
-  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  padding: 0.5rem 0.75rem;
   text-align: left;
+  color: var(--text-primary);
 }
 
 .markdown-body th {
-  background-color: rgb(39 39 42);
+  background-color: var(--bg-surface);
+  font-weight: 500;
 }
 
 .markdown-body :not(pre) > code {
-  background-color: rgb(39 39 42);
-  border-radius: 0.25rem;
-  padding: 0.1rem 0.3rem;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: var(--radius-xs);
+  padding: 0.125rem 0.375rem;
   font-size: 0.85em;
+}
+
+.hljs {
+  background: transparent;
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .hljs {
+  background: transparent;
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .hljs-keyword,
+[data-theme="light"] .hljs-selector-tag,
+[data-theme="light"] .hljs-title,
+[data-theme="light"] .hljs-doctag {
+  color: var(--status-danger);
+}
+
+[data-theme="light"] .hljs-string,
+[data-theme="light"] .hljs-attr,
+[data-theme="light"] .hljs-literal,
+[data-theme="light"] .hljs-number {
+  color: var(--text-link);
+}
+
+[data-theme="light"] .hljs-comment,
+[data-theme="light"] .hljs-quote {
+  color: var(--text-tertiary);
+}
+
+[data-theme="light"] .hljs-built_in,
+[data-theme="light"] .hljs-name,
+[data-theme="light"] .hljs-section {
+  color: var(--status-success);
 }

@@ -58,20 +58,25 @@ export function ChatComposer({
     }
   };
 
+  const modeClass = (active: boolean) =>
+    active
+      ? 'rounded-[var(--radius-xs)] border border-[var(--accent-codex)] bg-[var(--accent-codex-subtle)] px-2 py-1 text-[var(--accent-codex)]'
+      : 'rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]';
+
   return (
-    <div className="border-t border-zinc-800 bg-zinc-950 px-4 py-3">
-      <div className="mx-auto max-w-3xl rounded-2xl border border-zinc-800 bg-zinc-900/90 p-3">
+    <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-3">
+      <div className="mx-auto max-w-3xl rounded-[var(--radius-composer)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 focus-within:border-[var(--border-strong)]">
         {attachments.length > 0 ? (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {attachments.map((att) => (
               <span
                 key={att.id}
-                className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-200"
+                className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--text-primary)]"
               >
                 <Paperclip className="h-3 w-3" />
                 <span>{att.filename}</span>
                 <button type="button" onClick={() => onRemoveAttachment(att.id)}>
-                  <X className="h-3 w-3 text-zinc-400 hover:text-zinc-100" />
+                  <X className="h-3 w-3 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]" />
                 </button>
               </span>
             ))}
@@ -85,7 +90,7 @@ export function ChatComposer({
           onKeyDown={handleKeyDown}
           rows={2}
           placeholder="输入消息…（Enter 发送，Shift+Enter 换行）"
-          className="w-full resize-none bg-transparent text-sm text-zinc-100 placeholder-zinc-500 outline-none"
+          className="w-full resize-none bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] outline-none"
         />
 
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
@@ -105,7 +110,7 @@ export function ChatComposer({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="rounded-md border border-zinc-700 bg-zinc-800 p-1.5 text-zinc-300 hover:bg-zinc-700"
+            className="rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
             title="上传附件"
           >
             <Paperclip className="h-3.5 w-3.5" />
@@ -115,7 +120,7 @@ export function ChatComposer({
             data-testid="sandbox-select"
             value={sandboxMode}
             onChange={(e) => onChangeSandbox(e.target.value as SandboxMode)}
-            className="rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-xs text-zinc-200 outline-none"
+            className="rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-1 text-xs text-[var(--text-primary)] outline-none"
           >
             <option value="read_only">只读沙盒</option>
             <option value="workspace_write">工作区可写</option>
@@ -125,38 +130,20 @@ export function ChatComposer({
             data-testid="reasoning-effort-select"
             value={reasoningEffort}
             onChange={(e) => onChangeReasoning(e.target.value as ReasoningEffort)}
-            className="rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-xs text-zinc-200 outline-none"
+            className="rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-1 text-xs text-[var(--text-primary)] outline-none"
           >
             <option value="low">推理: 低 (快)</option>
             <option value="medium">推理: 中</option>
             <option value="high">推理: 高</option>
           </select>
 
-          <button
-            type="button"
-            onClick={() => onToggleMode('study')}
-            className={`rounded-md px-2 py-1 ${
-              studyMode ? 'bg-emerald-600/30 text-emerald-200' : 'bg-zinc-800 text-zinc-400'
-            }`}
-          >
+          <button type="button" onClick={() => onToggleMode('study')} className={modeClass(studyMode)}>
             学习
           </button>
-          <button
-            type="button"
-            onClick={() => onToggleMode('canvas')}
-            className={`rounded-md px-2 py-1 ${
-              canvasMode ? 'bg-indigo-600/30 text-indigo-200' : 'bg-zinc-800 text-zinc-400'
-            }`}
-          >
+          <button type="button" onClick={() => onToggleMode('canvas')} className={modeClass(canvasMode)}>
             Canvas
           </button>
-          <button
-            type="button"
-            onClick={() => onToggleMode('think')}
-            className={`rounded-md px-2 py-1 ${
-              thinkLonger ? 'bg-amber-600/30 text-amber-200' : 'bg-zinc-800 text-zinc-400'
-            }`}
-          >
+          <button type="button" onClick={() => onToggleMode('think')} className={modeClass(thinkLonger)}>
             深度思考
           </button>
 
@@ -170,7 +157,7 @@ export function ChatComposer({
                 type="button"
                 data-testid="stop-button"
                 onClick={onStop}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-600 text-white hover:bg-rose-500"
+                className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--status-danger)] text-[var(--text-inverse)] hover:opacity-90"
                 title="停止生成"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
@@ -181,7 +168,7 @@ export function ChatComposer({
                 data-testid="send-button"
                 onClick={submit}
                 disabled={!text.trim() && attachments.length === 0}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-900 hover:bg-white disabled:opacity-40"
+                className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] text-[var(--text-inverse)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-35"
                 title="发送"
               >
                 <ArrowUp className="h-4 w-4" />

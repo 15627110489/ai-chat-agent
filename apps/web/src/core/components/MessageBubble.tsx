@@ -46,16 +46,22 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   };
 
   return (
-    <div className="group relative my-2 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950">
+    <div className="group relative my-2 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-code-block)]">
       <button
         type="button"
         onClick={handleCopy}
-        className="absolute top-2 right-2 flex items-center gap-1 rounded bg-zinc-800/90 px-2 py-1 text-[11px] text-zinc-300 opacity-0 transition group-hover:opacity-100 hover:bg-zinc-700"
+        className="absolute top-2 right-2 flex items-center gap-1 rounded-[var(--radius-xs)] bg-[var(--bg-code-header)] px-2 py-1 text-[11px] text-[var(--text-secondary)] opacity-0 transition group-hover:opacity-100 hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
       >
-        {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+        {copied ? (
+          <Check className="h-3 w-3 text-[var(--status-success)]" />
+        ) : (
+          <Copy className="h-3 w-3" />
+        )}
         <span>{copied ? '已复制' : '复制'}</span>
       </button>
-      <pre className="overflow-x-auto p-3 text-xs leading-relaxed">{children}</pre>
+      <pre className="overflow-x-auto p-3 text-xs leading-relaxed text-[var(--text-primary)]">
+        {children}
+      </pre>
     </div>
   );
 }
@@ -99,11 +105,11 @@ export function MessagePartView({
       <button
         type="button"
         onClick={() => onOpenCanvas(part)}
-        className="mb-2 flex items-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-left text-xs text-indigo-200 hover:bg-indigo-500/20"
+        className="mb-2 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--accent-codex)] bg-[var(--accent-codex-subtle)] px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:opacity-90"
       >
-        <FileCode2 className="h-4 w-4 text-indigo-400" />
+        <FileCode2 className="h-4 w-4 text-[var(--accent-codex)]" />
         <span className="font-medium">{part.title}</span>
-        <span className="text-indigo-400/80">({part.language})</span>
+        <span className="text-[var(--text-secondary)]">({part.language})</span>
       </button>
     );
   }
@@ -113,7 +119,7 @@ export function MessagePartView({
         href={part.url}
         target="_blank"
         rel="noreferrer"
-        className="mb-2 inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+        className="mb-2 inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
       >
         <Paperclip className="h-3.5 w-3.5" />
         <span>{part.filename}</span>
@@ -121,7 +127,7 @@ export function MessagePartView({
     );
   }
   return (
-    <div className="markdown-body text-sm leading-relaxed text-zinc-100">
+    <div className="markdown-body text-sm leading-relaxed text-[var(--text-primary)]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeHighlight]}
@@ -169,8 +175,8 @@ export function MessageBubble({
         <div
           className={
             isUser
-              ? 'rounded-2xl bg-zinc-800 px-4 py-2.5 text-sm text-zinc-100'
-              : 'w-full rounded-2xl px-1 py-1 text-zinc-100'
+              ? 'rounded-[var(--radius-xl)] bg-[var(--bg-user-bubble)] px-4 py-2.5 text-sm text-[var(--text-primary)]'
+              : 'w-full rounded-[var(--radius-xl)] px-1 py-1 text-[var(--text-primary)]'
           }
         >
           {editing ? (
@@ -179,20 +185,20 @@ export function MessageBubble({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 rows={3}
-                className="w-full rounded-lg border border-zinc-600 bg-zinc-950 p-2 text-sm text-zinc-100 outline-none focus:border-zinc-400"
+                className="w-full rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--border-strong)]"
               />
               <div className="flex justify-end gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="rounded px-2.5 py-1 text-zinc-400 hover:bg-zinc-700"
+                  className="rounded-[var(--radius-xs)] px-2.5 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]"
                 >
                   取消
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveEdit}
-                  className="rounded bg-zinc-100 px-2.5 py-1 font-medium text-zinc-900 hover:bg-white"
+                  className="rounded-[var(--radius-xs)] bg-[var(--accent-primary)] px-2.5 py-1 font-medium text-[var(--text-inverse)] hover:bg-[var(--accent-primary-hover)]"
                 >
                   保存并重发
                 </button>
@@ -205,11 +211,11 @@ export function MessageBubble({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+        <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
           {siblings.total > 1 ? (
             <div
               data-testid="branch-switcher"
-              className="flex items-center gap-0.5 rounded-md border border-zinc-800 bg-zinc-900 px-1 py-0.5 text-zinc-400"
+              className="tabular-nums flex items-center gap-0.5 rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-0.5 text-[var(--text-secondary)]"
             >
               <button
                 type="button"
@@ -243,7 +249,7 @@ export function MessageBubble({
                 setDraft(initialText);
                 setEditing(true);
               }}
-              className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-40"
+              className="flex items-center gap-1 rounded-[var(--radius-xs)] px-1.5 py-0.5 hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
             >
               <Pencil className="h-3 w-3" />
               <span>编辑</span>
@@ -255,7 +261,7 @@ export function MessageBubble({
               type="button"
               disabled={disabled}
               onClick={() => message.parent_id && onRegenerate(message.parent_id)}
-              className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-40"
+              className="flex items-center gap-1 rounded-[var(--radius-xs)] px-1.5 py-0.5 hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
             >
               <RotateCcw className="h-3 w-3" />
               <span>重新生成</span>

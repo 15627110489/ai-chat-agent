@@ -86,57 +86,54 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     }
   };
 
+  const tabClass = (active: boolean) =>
+    `rounded-[var(--radius-xs)] px-2.5 py-1 ${
+      active
+        ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]'
+        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+    }`;
+  const inputClass =
+    'w-full rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[var(--text-primary)] outline-none focus:border-[var(--border-strong)]';
   const activeExtra = extraTabs.find((item) => item.id === tab);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
-        <div className="flex items-center border-b border-zinc-800 px-4 py-3">
-          <h2 className="text-sm font-semibold text-zinc-100">设置</h2>
-          <button type="button" onClick={onClose} className="ml-auto text-zinc-400 hover:text-zinc-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-overlay)] p-4">
+      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-elevated)] shadow-[var(--shadow-lg)]">
+        <div className="flex items-center border-b border-[var(--border-subtle)] px-4 py-3">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">设置</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex gap-2 border-b border-zinc-800 px-4 py-2 text-xs">
-          <button
-            type="button"
-            onClick={() => setTab('codex')}
-            className={`rounded-md px-2.5 py-1 ${tab === 'codex' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'}`}
-          >
+        <div className="flex gap-2 border-b border-[var(--border-subtle)] px-4 py-2 text-xs">
+          <button type="button" onClick={() => setTab('codex')} className={tabClass(tab === 'codex')}>
             Codex 状态
           </button>
-          <button
-            type="button"
-            onClick={() => setTab('providers')}
-            className={`rounded-md px-2.5 py-1 ${tab === 'providers' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'}`}
-          >
+          <button type="button" onClick={() => setTab('providers')} className={tabClass(tab === 'providers')}>
             自定义端点
           </button>
           <button
             type="button"
             onClick={() => setTab('personalization')}
-            className={`rounded-md px-2.5 py-1 ${
-              tab === 'personalization' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'
-            }`}
+            className={tabClass(tab === 'personalization')}
           >
             个性化
           </button>
           {extraTabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`rounded-md px-2.5 py-1 ${tab === item.id ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'}`}
-            >
+            <button key={item.id} type="button" onClick={() => setTab(item.id)} className={tabClass(tab === item.id)}>
               {item.label}
             </button>
           ))}
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+        <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs text-[var(--text-primary)]">
           {notice ? (
-            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-emerald-200">
+            <div className="rounded-[var(--radius-sm)] border border-[var(--status-success)] bg-[var(--diff-add-bg)] px-3 py-2 text-[var(--diff-add-text)]">
               {notice}
             </div>
           ) : null}
@@ -146,53 +143,38 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
           ) : tab === 'codex' ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-zinc-300">引擎探测状态（已脱敏，不含邮箱与账号 ID）</span>
+                <span className="text-[var(--text-secondary)]">引擎探测状态（已脱敏，不含邮箱与账号 ID）</span>
                 <button
                   type="button"
                   onClick={() => void loadAll()}
-                  className="flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-zinc-200 hover:bg-zinc-700"
+                  className="flex items-center gap-1 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>刷新</span>
                 </button>
               </div>
               {status ? (
-                <div className="grid grid-cols-2 gap-2 rounded-lg border border-zinc-800 bg-zinc-900 p-3">
+                <div className="grid grid-cols-2 gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
                   <div>可用状态：{status.available ? '✅ 可用' : '❌ 不可用'}</div>
                   <div>版本：{status.version || '-'}</div>
                   <div>认证状态：{status.authenticated ? '已认证' : '未认证'}</div>
                   <div>账号类型：{status.account_type}</div>
                   {status.error ? (
-                    <div className="col-span-2 text-rose-300">错误：{status.error}</div>
+                    <div className="col-span-2 text-[var(--status-danger)]">错误：{status.error}</div>
                   ) : null}
                 </div>
               ) : null}
             </div>
           ) : tab === 'providers' ? (
             <div className="space-y-3">
-              <div className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900 p-3">
-                <input
-                  value={provName}
-                  onChange={(e) => setProvName(e.target.value)}
-                  placeholder="名称（如 DeepSeek Custom）"
-                  className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-zinc-100"
-                />
-                <input
-                  value={provUrl}
-                  onChange={(e) => setProvUrl(e.target.value)}
-                  placeholder="Base URL（留空使用本机默认 Codex 登录）"
-                  className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-zinc-100"
-                />
-                <input
-                  value={provKey}
-                  onChange={(e) => setProvKey(e.target.value)}
-                  placeholder="API Key（推荐 env:VAR_NAME）"
-                  className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-zinc-100"
-                />
+              <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                <input value={provName} onChange={(e) => setProvName(e.target.value)} placeholder="名称（如 DeepSeek Custom）" className={inputClass} />
+                <input value={provUrl} onChange={(e) => setProvUrl(e.target.value)} placeholder="Base URL（留空使用本机默认 Codex 登录）" className={inputClass} />
+                <input value={provKey} onChange={(e) => setProvKey(e.target.value)} placeholder="API Key（推荐 env:VAR_NAME）" className={inputClass} />
                 <button
                   type="button"
                   onClick={() => void handleAddProvider()}
-                  className="rounded bg-zinc-100 px-3 py-1.5 font-medium text-zinc-900 hover:bg-white"
+                  className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-1.5 font-medium text-[var(--text-inverse)] hover:bg-[var(--accent-primary-hover)]"
                 >
                   添加端点
                 </button>
@@ -201,11 +183,11 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 {providers.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2"
+                    className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"
                   >
                     <div>
-                      <div className="font-medium text-zinc-100">{p.name}</div>
-                      <div className="text-zinc-500">
+                      <div className="font-medium text-[var(--text-primary)]">{p.name}</div>
+                      <div className="text-[var(--text-tertiary)]">
                         {p.base_url || '默认本机登录'} · Key: {p.api_key || '未设置'}
                       </div>
                     </div>
@@ -214,7 +196,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                       onClick={() =>
                         void apiClient.deleteProvider(p.id).then(async () => setProviders(await apiClient.listProviders()))
                       }
-                      className="text-zinc-500 hover:text-rose-400"
+                      className="text-[var(--text-tertiary)] hover:text-[var(--status-danger)]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -224,45 +206,19 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             </div>
           ) : (
             <div className="space-y-3">
-              <input
-                value={prefs.nickname}
-                onChange={(e) => setPrefs((prev) => ({ ...prev, nickname: e.target.value }))}
-                placeholder="你的昵称"
-                className="w-full rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-zinc-100"
-              />
+              <input value={prefs.nickname} onChange={(e) => setPrefs((prev) => ({ ...prev, nickname: e.target.value }))} placeholder="你的昵称" className={inputClass} />
               <div className="grid grid-cols-3 gap-2">
-                <select
-                  value={prefs.tone}
-                  onChange={(e) =>
-                    setPrefs((prev) => ({ ...prev, tone: e.target.value as PersonalizationSettings['tone'] }))
-                  }
-                  className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-zinc-100"
-                >
+                <select value={prefs.tone} onChange={(e) => setPrefs((prev) => ({ ...prev, tone: e.target.value as PersonalizationSettings['tone'] }))} className={inputClass}>
                   <option value="concise">简洁</option>
                   <option value="balanced">均衡</option>
                   <option value="detailed">详细</option>
                   <option value="friendly">友好</option>
                 </select>
-                <select
-                  value={prefs.default_sandbox_mode}
-                  onChange={(e) =>
-                    setPrefs((prev) => ({ ...prev, default_sandbox_mode: e.target.value as SandboxMode }))
-                  }
-                  className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-zinc-100"
-                >
+                <select value={prefs.default_sandbox_mode} onChange={(e) => setPrefs((prev) => ({ ...prev, default_sandbox_mode: e.target.value as SandboxMode }))} className={inputClass}>
                   <option value="read_only">默认只读沙盒</option>
                   <option value="workspace_write">默认工作区可写</option>
                 </select>
-                <select
-                  value={prefs.default_reasoning_effort}
-                  onChange={(e) =>
-                    setPrefs((prev) => ({
-                      ...prev,
-                      default_reasoning_effort: e.target.value as ReasoningEffort,
-                    }))
-                  }
-                  className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-zinc-100"
-                >
+                <select value={prefs.default_reasoning_effort} onChange={(e) => setPrefs((prev) => ({ ...prev, default_reasoning_effort: e.target.value as ReasoningEffort }))} className={inputClass}>
                   <option value="low">默认推理: 低</option>
                   <option value="medium">默认推理: 中</option>
                   <option value="high">默认推理: 高</option>
@@ -270,17 +226,15 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               </div>
               <textarea
                 value={prefs.custom_instructions}
-                onChange={(e) =>
-                  setPrefs((prev) => ({ ...prev, custom_instructions: e.target.value }))
-                }
+                onChange={(e) => setPrefs((prev) => ({ ...prev, custom_instructions: e.target.value }))}
                 rows={4}
                 placeholder="自定义指令（将置于静态上下文层以提升缓存命中率）"
-                className="w-full rounded border border-zinc-700 bg-zinc-900 p-2.5 text-zinc-100"
+                className={inputClass}
               />
               <button
                 type="button"
                 onClick={() => void handleSavePrefs()}
-                className="rounded bg-zinc-100 px-3 py-1.5 font-medium text-zinc-900 hover:bg-white"
+                className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-1.5 font-medium text-[var(--text-inverse)] hover:bg-[var(--accent-primary-hover)]"
               >
                 保存个性化设置
               </button>

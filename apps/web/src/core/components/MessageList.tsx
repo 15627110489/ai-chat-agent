@@ -38,14 +38,27 @@ export function MessageList({
 
   if (branchMessages.length === 0 && !isStreaming) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-6 text-center text-zinc-400">
-        <h2 className="mb-2 text-xl font-semibold text-zinc-100">今天想做点什么？</h2>
-        <p className="max-w-md text-xs leading-relaxed text-zinc-500">
+      <div className="flex flex-1 flex-col items-center justify-center px-6 text-center text-[var(--text-secondary)]">
+        <h2 className="mb-2 text-2xl font-semibold text-[var(--text-primary)]">今天想做点什么？</h2>
+        <p className="max-w-md text-xs leading-relaxed text-[var(--text-tertiary)]">
           支持纯 TS 微内核 + Codex SDK 单引擎流式对话、思考链折叠、工具卡片与树形分支。
-          在 Mock 模式下可尝试 <code className="text-zinc-300">/mock-reasoning</code>、
-          <code className="text-zinc-300">/mock-tools</code>、
-          <code className="text-zinc-300">/mock-canvas</code>、
-          <code className="text-zinc-300">/mock-error</code>。
+          在 Mock 模式下可尝试{' '}
+          <code className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-primary)]">
+            /mock-reasoning
+          </code>
+          、
+          <code className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-primary)]">
+            /mock-tools
+          </code>
+          、
+          <code className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-primary)]">
+            /mock-canvas
+          </code>
+          、
+          <code className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-primary)]">
+            /mock-error
+          </code>
+          。
         </p>
       </div>
     );
@@ -73,7 +86,7 @@ export function MessageList({
               <MessagePartView key={idx} part={part} onOpenCanvas={onOpenCanvas} />
             ))}
             {streamingParts.length === 0 ? (
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
+              <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 <span>{statusMessage || '正在思考…'}</span>
               </div>
@@ -82,7 +95,7 @@ export function MessageList({
         ) : null}
 
         {streamError ? (
-          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          <div className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--diff-del-bg)] px-3 py-2 text-xs text-[var(--diff-del-text)]">
             {streamError}
           </div>
         ) : null}

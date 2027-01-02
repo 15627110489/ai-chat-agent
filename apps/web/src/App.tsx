@@ -1,5 +1,5 @@
 import type { Attachment, ReasoningEffort, SandboxMode, SessionSummary } from '@app/contracts';
-import { PanelRight } from 'lucide-react';
+import { Moon, PanelRight, Sun } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from './core/api/client';
 import { streamChat } from './core/api/sseClient';
@@ -11,6 +11,7 @@ import { Sidebar } from './core/components/Sidebar';
 import { WorkbenchShell } from './core/components/WorkbenchShell';
 import { findLatestDescendant } from './core/store/messageTree';
 import { useChatCoreStore } from './core/store/useChatCoreStore';
+import { applyTheme, getInitialTheme, toggleTheme, type ThemeMode } from './core/styles/theme';
 
 export function App() {
   const {
@@ -37,7 +38,12 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [workbenchOpen, setWorkbenchOpen] = useState(false);
   const [activeArtifact, setActiveArtifact] = useState<CanvasArtifact | null>(null);
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   const refreshSessions = useCallback(async () => {
     const list = await apiClient.listSessions();
@@ -172,7 +178,7 @@ export function App() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-zinc-950 text-zinc-100">
+    <div className="flex h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <Sidebar
         sessions={sessions}
         currentSessionId={currentSessionId}
@@ -198,18 +204,29 @@ export function App() {
       />
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-zinc-800 px-4 py-2.5 text-xs">
-          <div className="truncate font-medium text-zinc-200">
+        <header className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5 text-xs">
+          <div className="truncate font-medium text-[var(--text-primary)]">
             {sessions.find((s) => s.id === currentSessionId)?.title ?? '新对话'}
           </div>
-          <button
-            type="button"
-            onClick={() => setWorkbenchOpen((prev) => !prev)}
-            className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-zinc-300 hover:bg-zinc-800"
-          >
-            <PanelRight className="h-3.5 w-3.5" />
-            <span>工作台</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="theme-toggle-btn"
+              onClick={() => setTheme((prev) => toggleTheme(prev))}
+              title={theme === 'dark' ? '切换浅色主题' : '切换深色主题'}
+              className="flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkbenchOpen((prev) => !prev)}
+              className="flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              <PanelRight className="h-3.5 w-3.5" />
+              <span>工作台</span>
+            </button>
+          </div>
         </header>
 
         <MessageList

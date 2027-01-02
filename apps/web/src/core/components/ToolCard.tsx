@@ -14,34 +14,40 @@ export function ToolCard({ name, args, output, status }: ToolCardProps) {
   return (
     <div
       data-testid="tool-card"
-      className="mb-2 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/70"
+      className="mb-2 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
     >
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-300 hover:bg-zinc-800/60"
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
       >
-        <Terminal className="h-3.5 w-3.5 text-sky-400" />
+        <Terminal className="h-3.5 w-3.5 text-[var(--status-info)]" />
         <span className="font-mono">{name}</span>
-        {status === 'running' ? <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" /> : null}
-        {status === 'completed' ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : null}
-        {status === 'error' ? <XCircle className="h-3.5 w-3.5 text-rose-400" /> : null}
-        <span className="ml-auto">
+        {status === 'running' ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--status-info)]" />
+        ) : null}
+        {status === 'completed' ? (
+          <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-success)]" />
+        ) : null}
+        {status === 'error' ? (
+          <XCircle className="h-3.5 w-3.5 text-[var(--status-danger)]" />
+        ) : null}
+        <span className="ml-auto text-[var(--text-tertiary)]">
           {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         </span>
       </button>
       {open ? (
-        <div className="space-y-2 border-t border-zinc-800 px-3 py-2 text-xs">
+        <div className="space-y-2 border-t border-[var(--border-subtle)] px-3 py-2 text-xs">
           <div>
-            <div className="mb-1 text-zinc-500">参数</div>
-            <pre className="overflow-x-auto rounded bg-zinc-950 p-2 font-mono text-zinc-300">
+            <div className="mb-1 text-[var(--text-tertiary)]">参数</div>
+            <pre className="overflow-x-auto rounded-[var(--radius-sm)] bg-[var(--bg-code-block)] p-2 font-mono text-[var(--text-primary)]">
               {JSON.stringify(args, null, 2)}
             </pre>
           </div>
           {output !== undefined ? (
             <div>
-              <div className="mb-1 text-zinc-500">结果</div>
-              <pre className="max-h-48 overflow-auto rounded bg-zinc-950 p-2 font-mono whitespace-pre-wrap text-zinc-300">
+              <div className="mb-1 text-[var(--text-tertiary)]">结果</div>
+              <pre className="max-h-48 overflow-auto rounded-[var(--radius-sm)] bg-[var(--bg-code-block)] p-2 font-mono whitespace-pre-wrap text-[var(--text-primary)]">
                 {output}
               </pre>
             </div>
