@@ -121,6 +121,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     providers: providersService,
     attachments: attachmentsService,
     logger,
+    mode: options.mode,
     resolveWorkingDirectory: (projectId) => projectsService.resolveWorkingDirectory(projectId),
     getMcpServers: () => mcpService.getEnabledEngineConfigs(),
   });
@@ -152,7 +153,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   });
 
   registerCodexRoutes(app, options.engine);
-  registerProvidersRoutes(app, providersService);
+  registerProvidersRoutes(app, providersService, options.mode);
   registerSettingsRoutes(app, settingsService);
   registerAttachmentsRoutes(app, attachmentsService);
   registerSessionsRoutes(app, sessionsService, settingsService);

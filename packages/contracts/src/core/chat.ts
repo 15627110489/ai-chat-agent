@@ -38,6 +38,20 @@ export const ProviderSchema = z.object({
 
 export type Provider = z.infer<typeof ProviderSchema>;
 
+export const ProviderModelOptionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  provider_id: z.string().nullable(),
+  provider_name: z.string(),
+});
+export type ProviderModelOption = z.infer<typeof ProviderModelOptionSchema>;
+
+export const ProviderModelsResponseSchema = z.object({
+  default_model: z.string().nullable(),
+  models: z.array(ProviderModelOptionSchema),
+});
+export type ProviderModelsResponse = z.infer<typeof ProviderModelsResponseSchema>;
+
 export const CodexStatusSchema = z.object({
   available: z.boolean(),
   version: z.string().default(''),

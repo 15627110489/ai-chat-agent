@@ -58,3 +58,15 @@ export function resolveScrollLockAfterWheel(
   }
   return currentLocked && distanceFromBottom <= threshold;
 }
+
+export function getModelChangeLabel(
+  prevModel: string | null | undefined,
+  currModel: string | null | undefined,
+): string | null {
+  const prev = (prevModel ?? '').trim();
+  const curr = (currModel ?? '').trim();
+  if (!prev || !curr || prev === curr) {
+    return null;
+  }
+  return `模型已从 ${prev} 更改为 ${curr}`;
+}

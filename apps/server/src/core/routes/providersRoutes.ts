@@ -2,9 +2,17 @@ import { ProviderCreateSchema, ProviderUpdateSchema } from '@app/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ProvidersService } from '../services/providersService.js';
 
-export function registerProvidersRoutes(app: FastifyInstance, service: ProvidersService): void {
+export function registerProvidersRoutes(
+  app: FastifyInstance,
+  service: ProvidersService,
+  mode: 'codex' | 'mock' = 'codex',
+): void {
   app.get('/api/providers', async (_request, reply) => {
     return reply.send(service.list());
+  });
+
+  app.get('/api/providers/models', async (_request, reply) => {
+    return reply.send(service.listModels(mode));
   });
 
   app.post('/api/providers', async (request, reply) => {

@@ -69,6 +69,7 @@ export const MessageSchema = z.object({
   parts: z.array(MessagePartSchema),
   provider_id: z.string().nullable().optional(),
   model: z.string().nullable().optional(),
+  model_id: z.string().nullable().optional(),
   usage: UsageSchema.optional(),
   turn_id: z.string().nullable().optional(),
   created_at: z.string(),

@@ -3,7 +3,6 @@ import { apiClient } from './core/api/client';
 import { AppHeader } from './core/components/AppHeader';
 import { ChatComposer } from './core/components/ChatComposer';
 import { MessageList } from './core/components/MessageList';
-import { SettingsModal } from './core/components/SettingsModal';
 import { useChatWorkspace } from './core/hooks/useChatWorkspace';
 import { getActiveBranchPath } from './core/store/messageTree';
 import { applyTheme, getInitialTheme, toggleTheme, type ThemeMode } from './core/styles/theme';
@@ -20,6 +19,7 @@ import {
 import { registerMcpSlots } from './features/mcp';
 import { registerMemorySlots } from './features/memory';
 import { ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
+import { SettingsPage } from './features/settings';
 import { DesktopSidebar, useSidebarStore } from './features/sidebar';
 import {
   ScrollToBottomButton,
@@ -44,17 +44,22 @@ export function App() {
   const toggleCanvasOpen = useCanvasStore((s) => s.toggleOpen);
   const reasoningTier = useComposerStore((s) => s.reasoningTier);
   const setReasoningTier = useComposerStore((s) => s.setReasoningTier);
+  const selectedModel = useComposerStore((s) => s.selectedModel);
+  const loadModels = useComposerStore((s) => s.loadModels);
   const projects = useProjectsStore((s) => s.projects);
   const loadProjects = useProjectsStore((s) => s.loadProjects);
   const setProjectsModalOpen = useProjectsStore((s) => s.setModalOpen);
   const setActiveProjectId = useProjectsStore((s) => s.setActiveProjectId);
   const slash = useSlashComposer();
 
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeView, setActiveView] = useState<'workspace' | 'settings'>('workspace');
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
 
   const ws = useChatWorkspace({
-    onInit: () => void loadProjects(),
+    onInit: () => {
+      void loadProjects();
+      void loadModels();
+    },
     onSessionLoaded: ({ projectId, reasoningEffort }) => {
       setReasoningTier(effortToDefaultTier(reasoningEffort));
       setActiveProjectId(projectId);
@@ -63,6 +68,7 @@ export function App() {
     getTurnOptions: () => ({
       sandboxMode: ws.sandboxMode,
       reasoningEffort: tierToReasoningEffort(reasoningTier),
+      model: selectedModel,
       temporaryChat: useComposerStore.getState().temporaryChat,
       activeSkills: [...slash.selectedTools],
       studyMode: false,
@@ -127,6 +133,17 @@ export function App() {
     />
   );
 
+  if (activeView === 'settings') {
+    return (
+      <SettingsPage
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => toggleTheme(prev))}
+        onBack={() => setActiveView('workspace')}
+        onModelsChanged={() => void loadModels()}
+      />
+    );
+  }
+
   return (
     <div className="flex h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <DesktopSidebar
@@ -148,7 +165,7 @@ export function App() {
         }
         onDeleteSession={(id) => void ws.deleteSession(id)}
         onToggleTheme={() => setTheme((prev) => toggleTheme(prev))}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => setActiveView('settings')}
       />
 
       <main className="flex min-w-0 flex-1 flex-col bg-[var(--bg-canvas)]">
@@ -193,8 +210,6 @@ export function App() {
       </main>
 
       <CanvasRightRail />
-
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <ProjectsModal onNewProjectSession={(projectId) => void ws.createSession(projectId)} />
     </div>
   );

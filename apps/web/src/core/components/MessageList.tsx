@@ -110,18 +110,46 @@ export function MessageList({
         className="flex-1 overflow-y-auto px-6 py-6"
       >
         <div className="mx-auto flex max-w-[740px] flex-col gap-6">
-          {branchMessages.map((msg) => (
-            <MessageBubble
-              key={msg.id}
-              message={msg}
-              siblings={getSiblingInfo(messages, msg)}
-              disabled={isStreaming}
-              onSelectBranch={onSelectBranch}
-              onEditResend={onEditResend}
-              onRegenerate={onRegenerate}
-              onOpenCanvas={onOpenCanvas}
-            />
-          ))}
+          {branchMessages.map((msg, idx) => {
+            let modelDivider: string | null = null;
+            if (msg.role === 'assistant') {
+              const currModel = (msg.model_id ?? msg.model ?? '').trim();
+              let prevModel = '';
+              for (let j = idx - 1; j >= 0; j -= 1) {
+                const candidate = branchMessages[j];
+                if (candidate && candidate.role === 'assistant') {
+                  prevModel = (candidate.model_id ?? candidate.model ?? '').trim();
+                  break;
+                }
+              }
+              if (prevModel && currModel && prevModel !== currModel) {
+                modelDivider = `模型已从 ${prevModel} 更改为 ${currModel}`;
+              }
+            }
+            return (
+              <div key={msg.id} className="flex flex-col gap-3">
+                {modelDivider ? (
+                  <div
+                    data-testid="model-change-divider"
+                    className="flex items-center gap-3 py-1 text-[11.5px] text-[var(--text-tertiary)]"
+                  >
+                    <span className="h-px flex-1 bg-[var(--border-subtle)]" />
+                    <span>{modelDivider}</span>
+                    <span className="h-px flex-1 bg-[var(--border-subtle)]" />
+                  </div>
+                ) : null}
+                <MessageBubble
+                  message={msg}
+                  siblings={getSiblingInfo(messages, msg)}
+                  disabled={isStreaming}
+                  onSelectBranch={onSelectBranch}
+                  onEditResend={onEditResend}
+                  onRegenerate={onRegenerate}
+                  onOpenCanvas={onOpenCanvas}
+                />
+              </div>
+            );
+          })}
 
           {isStreaming ? (
             <div data-testid="streaming-bubble" className="flex flex-col gap-1">

@@ -1,6 +1,12 @@
 import crypto from 'node:crypto';
-import type { Provider, ProviderCreate, ProviderUpdate } from '@app/contracts';
-import { ErrorCode, ProviderSchema } from '@app/contracts';
+import type {
+  Provider,
+  ProviderCreate,
+  ProviderModelOption,
+  ProviderModelsResponse,
+  ProviderUpdate,
+} from '@app/contracts';
+import { ErrorCode, ProviderModelsResponseSchema, ProviderSchema } from '@app/contracts';
 import { desc, eq } from 'drizzle-orm';
 import type { AppDb } from '../db/client.js';
 import { providers } from '../db/schema.js';
@@ -154,5 +160,41 @@ export class ProvidersService {
       throw new AppError(ErrorCode.NOT_FOUND, `Provider ${id} not found`, 404);
     }
     this.db.delete(providers).where(eq(providers.id, id)).run();
+  }
+
+  listModels(mode: 'codex' | 'mock'): ProviderModelsResponse {
+    const items: ProviderModelOption[] = [];
+    const seen = new Set<string>();
+    const addOption = (opt: ProviderModelOption) => {
+      if (seen.has(opt.id)) return;
+      seen.add(opt.id);
+      items.push(opt);
+    };
+
+    const enabledProviders = this.list().filter((p) => p.is_enabled);
+    for (const provider of enabledProviders) {
+      for (const modelId of provider.models) {
+        addOption({
+          id: modelId,
+          label: modelId,
+          provider_id: provider.id,
+          provider_name: provider.name,
+        });
+      }
+    }
+
+    if (mode === 'mock') {
+      addOption({ id: 'mock-default', label: 'Mock Default', provider_id: null, provider_name: 'Mock Engine' });
+      addOption({ id: 'mock-reasoning', label: 'Mock Reasoning', provider_id: null, provider_name: 'Mock Engine' });
+    } else if (items.length === 0) {
+      addOption({ id: 'codex-default', label: 'Codex Default', provider_id: null, provider_name: 'Local Codex' });
+      addOption({ id: 'gpt-5', label: 'GPT-5', provider_id: null, provider_name: 'Local Codex' });
+      addOption({ id: 'gpt-5-codex', label: 'GPT-5 Codex', provider_id: null, provider_name: 'Local Codex' });
+    }
+
+    return ProviderModelsResponseSchema.parse({
+      default_model: items[0]?.id ?? null,
+      models: items,
+    });
   }
 }

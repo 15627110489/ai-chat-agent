@@ -75,6 +75,7 @@ function toMessage(row: typeof messages.$inferSelect): Message {
     parts,
     provider_id: row.providerId,
     model: row.model,
+    model_id: row.modelId ?? row.model ?? null,
     usage,
     turn_id: row.turnId,
     created_at: row.createdAt,
@@ -191,6 +192,7 @@ export class SessionsService {
     parts: MessagePart[];
     providerId?: string | null;
     model?: string | null;
+    modelId?: string | null;
     usage?: MessageUsage;
     turnId?: string | null;
   }): Message {
@@ -206,6 +208,7 @@ export class SessionsService {
         partsJson: JSON.stringify(input.parts),
         providerId: input.providerId ?? null,
         model: input.model ?? null,
+        modelId: input.modelId ?? input.model ?? null,
         usageJson: input.usage ? JSON.stringify(input.usage) : null,
         turnId: input.turnId ?? null,
         createdAt: now,

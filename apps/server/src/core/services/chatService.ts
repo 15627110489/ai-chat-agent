@@ -26,6 +26,7 @@ export interface ChatServiceDeps {
   providers: ProvidersService;
   attachments: AttachmentsService;
   logger: DevLogger;
+  mode?: 'codex' | 'mock';
   resolveWorkingDirectory?: (projectId: string | null) => string;
   getMcpServers?: () => EngineMcpServerConfig[];
 }
@@ -165,6 +166,9 @@ export class ChatService {
     let assistantMessageId: string | null = null;
     let finalDoneEvent: SSEEvent | null = null;
 
+    const resolvedModel =
+      request.model ?? session.model ?? (this.deps.mode === 'mock' ? 'mock-default' : null);
+
     try {
       const turnStream = this.deps.engine.runTurn(
         {
@@ -177,7 +181,7 @@ export class ChatService {
           developerInstructions,
           historyForNewThread,
           workingDirectory: this.deps.resolveWorkingDirectory?.(session.projectId) ?? process.cwd(),
-          model: request.model ?? session.model ?? undefined,
+          model: resolvedModel ?? undefined,
           sandboxMode:
             request.sandbox_mode ??
             (session.sandboxMode === 'workspace_write' ? 'workspace_write' : 'read_only'),
@@ -237,7 +241,8 @@ export class ChatService {
           role: 'assistant',
           parts: accumulator.parts,
           providerId: rawProvider?.id ?? providerId ?? null,
-          model: request.model ?? session.model ?? null,
+          model: resolvedModel,
+          modelId: resolvedModel ?? 'codex-default',
           usage: accumulator.usage,
           turnId,
         });

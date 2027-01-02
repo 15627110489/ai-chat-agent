@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS messages (
   parts_json TEXT NOT NULL DEFAULT '[]',
   provider_id TEXT,
   model TEXT,
+  model_id TEXT,
   usage_json TEXT,
   turn_id TEXT,
   created_at TEXT NOT NULL
@@ -81,6 +82,13 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `;
 
+export function ensureMessageModelIdColumn(sqlite: Database.Database): void {
+  const columns = sqlite.pragma('table_info(messages)') as Array<{ name: string }>;
+  if (!columns.some((col) => col.name === 'model_id')) {
+    sqlite.exec('ALTER TABLE messages ADD COLUMN model_id TEXT');
+  }
+}
+
 export function createDb(dbPath: string): DbContext {
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(path.resolve(dbPath)), { recursive: true });
@@ -91,6 +99,7 @@ export function createDb(dbPath: string): DbContext {
   }
   sqlite.pragma('foreign_keys = ON');
   sqlite.exec(CORE_DDL);
+  ensureMessageModelIdColumn(sqlite);
   const db = drizzle(sqlite, { schema });
   return {
     sqlite,

@@ -3,6 +3,7 @@ import type {
   CodexStatus,
   Provider,
   ProviderCreate,
+  ProviderModelsResponse,
   ProviderUpdate,
   ReasoningEffort,
   SandboxMode,
@@ -51,6 +52,7 @@ export const apiClient = {
   health: () => requestJson<{ ok: boolean; mode: string }>('/api/health'),
   codexStatus: () => requestJson<CodexStatus>('/api/codex/status'),
   listProviders: () => requestJson<Provider[]>('/api/providers'),
+  listProviderModels: () => requestJson<ProviderModelsResponse>('/api/providers/models'),
   createProvider: (data: ProviderCreate) =>
     requestJson<Provider>('/api/providers', { method: 'POST', body: JSON.stringify(data) }),
   updateProvider: (id: string, data: ProviderUpdate) =>

@@ -3,6 +3,7 @@ import {
   formatReasoningDuration,
   formatReasoningHeader,
   formatTokenUsageLabel,
+  getModelChangeLabel,
   resolveScrollLockAfterWheel,
 } from './logic';
 
@@ -35,5 +36,12 @@ describe('chat-stream helpers', () => {
     expect(resolveScrollLockAfterWheel(true, 10, 48)).toBe(true);
     expect(resolveScrollLockAfterWheel(false, 10, 24)).toBe(true);
     expect(resolveScrollLockAfterWheel(true, 10, 49)).toBe(false);
+  });
+
+  it('renders model change divider label only when consecutive assistant models differ', () => {
+    expect(getModelChangeLabel(null, 'gpt-5')).toBeNull();
+    expect(getModelChangeLabel('gpt-5', null)).toBeNull();
+    expect(getModelChangeLabel('gpt-5', 'gpt-5')).toBeNull();
+    expect(getModelChangeLabel('gpt-5', 'gpt-5.4')).toBe('模型已从 gpt-5 更改为 gpt-5.4');
   });
 });

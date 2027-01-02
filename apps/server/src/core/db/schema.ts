@@ -47,6 +47,7 @@ export const messages = sqliteTable(
     partsJson: text('parts_json').notNull().default('[]'),
     providerId: text('provider_id'),
     model: text('model'),
+    modelId: text('model_id'),
     usageJson: text('usage_json'),
     turnId: text('turn_id'),
     createdAt: text('created_at').notNull(),
