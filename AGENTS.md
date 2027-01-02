@@ -1,102 +1,50 @@
-# AGENTS.md — ai-chat-agent 工程协作宪法（纯 TS + Codex SDK 单引擎）
+# AGENTS.md — ai-chat-agent 工程宪法（L0 上下文路由地图）
 
-本项目为本地运行的 **类 ChatGPT 智能体与工程工作台**，采用 **纯 TypeScript Monorepo + 微内核与垂直特性切片 + `@openai/codex-sdk` 单引擎** 架构。所有 AI 编码代理（Codex CLI / SDK 等）在读取、修改或重构本仓库时，必须严格遵守以下规则。
+本项目为本地运行的 **类 ChatGPT + Codex 统一桌面智能体**，采用 **纯 TypeScript Monorepo + Electron 桌面宿主 + 微内核垂直切片 + `@openai/codex-sdk` 单引擎** 架构。所有 AI 编码代理（Codex CLI 等）必须严格服从本文件与机器门禁。
 
----
+## 1. 分层上下文按需读取（严禁盲改）
 
-## 1. 仓库拓扑与技术栈
+- **L0 全局红线（必读）**：本文件 `AGENTS.md`（严控 ≤150 行）。
+- **L1 领域规范（按需读取）**：
+  - 改前端 UI / 样式 / 桌面尺寸：必读 `docs/design/chatgpt-tokens.md` 与 `apps/web/src/core/styles/tokens.css`。
+  - 查切片顺序与架构全景：按需读 `docs/roadmap/slices.md`、`docs/architecture/`。
+- **L2 当前切片任务（按需读取）**：`specs/<slice>.md`（仅实现当前指派的单个切片，严禁顺手跨切片重构）。
 
-- **运行时与包管理**：Node.js 22+、TypeScript 5+（`strict: true`）、pnpm workspace（纯本地单用户工具，默认仅监听 `127.0.0.1`）
-- **目录结构**：
-  - `packages/contracts/`：前后端共享契约（Zod Schema、TS Types、SSE 协议、域错误码）
-    - `src/core/`：核心死锁区（消息树、SSE、错误码、核心会话契约）
-    - `src/features/`：切片自治区（各垂直功能独立契约）
-  - `apps/server/`：Node.js 后端（Fastify / Hono + `better-sqlite3` + Drizzle ORM + `@openai/codex-sdk`）
-    - `src/core/`：极薄微内核（HTTP 骨架、SQLite 基座、`AgentEngine`、单会话 Turn 互斥锁、上下文管线、SSE 总线、`onTurnCompleted` 异步后置总线）
-    - `src/features/`：垂直特性切片（`memory`、`plugins`、`projects`、`canvas`、`rag`、`browser`、`automations`、`media` 等）
-  - `apps/web/`：React 18+ / Vite / Tailwind CSS 前端
-    - `src/core/`：极薄聊天壳（消息树渲染、SSE 消费、UI Slot 注册表、极简核心 Store）
-    - `src/features/`：前端垂直切片（每个切片自带独立 Store、API 与组件）
-  - `docs/`：架构与分阶段执行文档（`01_ARCHITECTURE.md`、`02_CODEX_ENGINE.md`、`03_CONTRACTS_AND_DB.md`、`phases/`）
+## 2. 核心死锁区 vs 切片自治区
 
----
+### 2.1 核心死锁区（由 `pnpm harness:check` 机器强锁）
+未经人工批准 RFC（`--allow-core RFC-xxx`），**严禁修改**以下路径：
+- `AGENTS.md`、`eslint.config.mjs`、`playwright.config.ts`、`.husky/**`、`scripts/harness.mjs`、`scripts/verify-commit-msg.mjs`
+- `docs/design/chatgpt-tokens.md`、`apps/web/src/core/styles/tokens.css`
+- `packages/contracts/src/core/**`（含 `chat.ts`、`message.ts`、`sse.ts`、`errors.ts`、`desktop.ts`）
+- `apps/server/src/core/db/schema.ts`、`apps/server/src/core/engine/types.ts`
+- `apps/desktop/src/preload.ts`、`apps/desktop/src/security/**`
+- 所有安全红线测试 `**/*.security.test.ts`（严禁删减或放宽断言）
 
-## 2. 人机分工与分级锁定（Contract Lock）
+如需改动死锁区或新增 npm 依赖，立即停手输出 RFC 提案（原因、A/B 方案对比、影响评估、最小 Diff 草案）等待人工拍板。
 
-遵循 **“人类负责核心架构与契约，AI 负责切片实现与测试”**，实行**核心死锁、切片自治**：
-
-### 2.1 核心死锁区（未经人工明确确认，严禁直接修改）
-如需改动以下文件，**必须先停止编码，输出变更提案（原因、影响范围与 Diff 草案），经人工确认后再执行**：
-- `AGENTS.md`
-- `eslint.config.mjs`（架构边界机器校验规则）
-- `packages/contracts/src/core/**`（核心消息模型、SSE 协议、错误码、会话与 Provider 契约）
-- `apps/server/src/core/db/schema.ts`（微内核核心表结构）
-- `apps/server/src/core/engine/types.ts`（`AgentEngine` 核心接口）
-- 所有安全红线测试文件（`*.security.test.ts`，严禁删减或放宽断言）
-
-### 2.2 切片自治区（AI 可自主新增与扩展，交付时统一 Diff 审查）
+### 2.2 切片自治区（AI 自主实现与自愈）
 - `packages/contracts/src/features/<name>.ts`
-- `apps/server/src/features/<name>/**`（含切片独立 `schema.ts`、`routes.ts`、`service.ts`、`*.test.ts`）
-- `apps/web/src/features/<name>/**`（含切片独立组件、Hooks 与 Store）
+- `apps/server/src/features/<name>/**`（自带 `schema.ts`、`service.ts`、`routes.ts`、`*.test.ts`）
+- `apps/web/src/features/<name>/**`（自带独立 Zustand Store、API、组件与测试）
+- `apps/desktop/src/features/<name>/**`（非安全桥接功能）
 
-### 2.3 架构与变更对齐
-- 涉及 **新增 npm 依赖** 或 **修改 `core/` 微内核逻辑** 的任务，必须先给出简短实现计划并等待人工确认。
-- 遇到需求模糊或存在架构权衡争议时，禁止自行拍板，列出 2 个方案及利弊交由人类决定。
+## 3. 机器强检架构红线（ESLint + TypeScript 守护）
 
----
+1. **引擎防腐层**：仅 `apps/server/src/core/engine/**` 允许导入 `@openai/codex-sdk`；严禁在业务层手写 Tool Loop。
+2. **切片强隔离**：`features/<A>/` 严禁直接导入 `features/<B>/`；跨模块一律走 `core/` 注册表（`ContextContributor` / UI Slot / `onTurnCompleted`）。
+3. **核心 Store 极简**：`apps/web/src/core/store/` 仅存当前会话 ID、消息树与激活分支、流式接收状态。
+4. **体量与类型红线**：单文件 **≤ 300 行**（去空行与注释）；严禁 `any`、`@ts-ignore`、`eslint-disable`。
+5. **视觉 Token 死锁**：`apps/web/src/features/**` 严禁硬编码 `#hex`、`rgb()`/`hsl()` 或任意像素间距（如 `p-[13px]`），一律使用 `tokens.css` 变量与 4px 栅格；关键交互节点必须带 `data-testid`。
+6. **6 条安全底线**：仅绑定 `127.0.0.1`；桌面态校验 `X-Desktop-Token`；Provider Key 脱敏且留空不覆盖；严禁改写本机 `~/.codex/config.toml`；`/api/codex/status` 禁漏邮箱/账号 ID；本地文件 API 强制 `path.resolve` 防越界（`ERR_CORE_PATH_TRAVERSAL`）。
 
-## 3. 架构红线（由 ESLint + 人工双层守护）
+## 4. 自主验证门禁、TDD 解 Bug 与 3 次熔断协议
 
-1. **引擎防腐层隔离**：除 `apps/server/src/core/engine/**` 外，任何业务代码与路由严禁 `import '@openai/codex-sdk'`，必须统一通过 `AgentEngine` 接口调用。
-2. **严禁手写自研 Tool Loop**：所有给 AI 使用的能力（文件、Shell、记忆、Canvas、联网搜索、生图）统一走 Codex 原生沙盒或标准 **MCP Server**，严禁在应用层手写多轮 Function Calling 循环。
-3. **垂直切片强隔离**：`features/<A>/` 严禁直接导入 `features/<B>/` 的内部模块；跨切片交互一律通过 `core/` 注册表（`ContextContributor` / UI Slot / `onTurnCompleted`）解耦。
-4. **前端核心 Store 极简红线**：`apps/web/src/core/store/` 只允许存储 **当前会话 ID、消息树与激活分支、流式接收状态**；任何业务切片的状态严禁塞入 `core/store/`。
-5. **单文件体量上限**：代码文件原则上 **不超过 300 行**（由 ESLint `max-lines` 强制约束）。
-6. **契约与错误处理规范**：
-   - 所有 API 入参出参及 SSE 帧必须经过 `@app/contracts` 的 Zod 校验。
-   - 每个切片抛错必须使用带域前缀的标准错误码（如 `ERR_MEMORY_*`、`ERR_CODEX_*`），并在单次对话链路中透传 `turnId` 输出结构化 JSON 日志。
-7. **前端可测试性契约**：关键交互元素（发送/停止按钮、输入框、消息气泡、思考链折叠栏、分支切换、右侧工作台 Tab）必须添加稳定的 `data-testid`。
-
----
-
-## 4. 强制验证门禁（Static + Dynamic + Visual）
-
-任何代码修改在交付前必须跑通对应验证；**未执行验证严禁宣称完成**：
-
-1. **唯一总门禁（每次改代码必跑）**：
+1. **统一自动化门禁（交付前必跑）**：
    ```bash
-   pnpm verify
+   pnpm harness:check
    ```
-   （依次执行：ESLint 架构边界与行数校验 → `tsc --noEmit` 全局类型校验 → Vitest 单元与集成测试）
-2. **前端构建检查（改前端时必跑）**：
-   ```bash
-   pnpm --filter @app/web build
-   ```
-3. **前端界面与交互自检（Phase 2 接入 Playwright 后，改 UI 时必跑）**：
-   - 在 `MOCK_ENGINE=1` 确定性回放环境下跑通相关 Playwright E2E，并确保 `console.error === 0`、`pageerror === 0`。
-   - 涉及视觉样式调整时，通过 Playwright MCP 截图自检排版与交互状态后再交付。
-4. **TDD 解 Bug 要求**：
-   - 修复 Bug 前，优先读取 `data/logs/dev.jsonl`（Phase 1 接入后）定位 `turnId` 与错误码；**先写 1 个能复现该 Bug 的失败测试用例，再修复并跑通 `pnpm verify`**。
-   - 交付回复中必须附带实际执行的验证命令与真实输出摘要。
-
----
-
-## 5. Self-Debugging 与 3 次熔断机制
-
-1. **最小补丁原则**：遇到报错先提取精确堆栈、`turnId` 与错误码，用 2–3 句话说明根因，再打最小范围补丁并重跑 `pnpm verify`，禁止盲目重写整个文件。
-2. **3 次熔断红线**：针对**同一个报错或同一个失败用例**，连续尝试修复 **3 次**仍未通过，必须**立刻停手**；严禁通过删除测试、写死返回值、加 `eslint-disable` / `@ts-ignore` / `any` / `as unknown as` 绕过门禁。
-3. **人工接管报告格式**：触发熔断后，向人类输出：
-   - 复现命令与精确报错（含 `turnId` / 错误码）
-   - 已尝试的 3 次修复思路与失败原因
-   - 根因推测 + 需要人类拍板的 1–2 个具体问题
-
----
-
-## 6. 安全与代码卫生底线
-
-- HTTP Server 默认仅监听 `127.0.0.1`。
-- 严禁硬编码 API Key、Token 或本地绝对路径；API Key 支持 `env:VAR_NAME` 解析，查询接口必须脱敏（如 `sk-****1234`），更新时留空不得覆盖原值。
-- 自定义模型端点必须通过 Codex 运行时参数与环境变量注入，**严禁修改用户本机 `~/.codex/config.toml`**。
-- `/api/codex/status` 严禁暴露账号邮箱或个人账号 ID。
-- 工作区直连文件/Git API 必须执行路径规范化与防目录穿越校验，越界一律返回 `ERR_CORE_PATH_TRAVERSAL`。
-- 保持 Diff 干净，禁止顺手格式化无关文件。
+   该命令自动串行检查：死锁区越界检测 → `pnpm verify`（ESLint + `tsc --noEmit` + Vitest）→ `@app/web` 构建 →（当涉及前端/契约改动时自动加跑）`pnpm test:ui`（独立端口 `18000`/`15173` + `MOCK_ENGINE=1` 双主题×双视口截图 + 0 Console/Page 报错 + 零横向溢出），并在全绿后自动生成 `.artifacts/review-card.md`。
+2. **TDD 解 Bug 铁律**：先读 `apps/server/data/logs/dev.jsonl`（或 `.artifacts/last-failure.json`）定位 `turnId` 与错误码，配合 `pnpm harness:bisect --test <path>` 查肇事提交；**必须先写 1 个必败回归测试看到红灯，再打最小补丁变绿**。
+3. **3 次强制熔断**：同一任务连续 3 次未通过 `pnpm harness:check` 时，编排器自动触发熔断（退出码 `42`）并生成 `.artifacts/handover-report.md`。触发熔断后**必须立刻停手汇报**，严禁删测试或绕过规则。
+4. **结构化原子提交**：`.husky/commit-msg` 强制校验 `<type>(<slice>): <摘要>` 及 `Scope-Files` / `Touch-Core` / `Fix-Code` / `Test-Added` / `Verify` 五项 Trailer。

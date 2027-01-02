@@ -144,8 +144,8 @@ export function App() {
       }
     } finally {
       abortRef.current = null;
-      finishStreaming(errorMessage);
       await loadSession(targetSessionId);
+      finishStreaming(errorMessage);
       await refreshSessions();
     }
   };
