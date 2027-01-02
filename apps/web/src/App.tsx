@@ -1,4 +1,4 @@
-import type { Attachment, ReasoningEffort, SandboxMode, SessionSummary } from '@app/contracts';
+import type { Attachment, SandboxMode, SessionSummary } from '@app/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from './core/api/client';
 import { streamChat } from './core/api/sseClient';
@@ -11,7 +11,16 @@ import { WorkbenchShell } from './core/components/WorkbenchShell';
 import { findLatestDescendant } from './core/store/messageTree';
 import { useChatCoreStore } from './core/store/useChatCoreStore';
 import { applyTheme, getInitialTheme, toggleTheme, type ThemeMode } from './core/styles/theme';
+import {
+  effortToDefaultTier,
+  registerComposerSlots,
+  TempChatBanner,
+  tierToReasoningEffort,
+  useComposerStore,
+} from './features/composer';
 import { DesktopSidebar, useSidebarStore } from './features/sidebar';
+
+registerComposerSlots();
 
 export function App() {
   const {
@@ -30,11 +39,12 @@ export function App() {
   const sidebarCollapsed = useSidebarStore((s) => s.collapsed);
   const toggleSidebar = useSidebarStore((s) => s.toggleCollapsed);
   const setSidebarCollapsed = useSidebarStore((s) => s.setCollapsed);
+  const reasoningTier = useComposerStore((s) => s.reasoningTier);
+  const setReasoningTier = useComposerStore((s) => s.setReasoningTier);
 
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [engineMode, setEngineMode] = useState('codex');
   const [sandboxMode, setSandboxMode] = useState<SandboxMode>('read_only');
-  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>('low');
   const [studyMode, setStudyMode] = useState(false);
   const [canvasMode, setCanvasMode] = useState(false);
   const [thinkLonger, setThinkLonger] = useState(false);
@@ -71,9 +81,9 @@ export function App() {
       const detail = await apiClient.getSession(sessionId);
       setSessionSnapshot(detail.id, detail.messages, detail.active_leaf_id);
       setSandboxMode(detail.sandbox_mode);
-      setReasoningEffort(detail.reasoning_effort);
+      setReasoningTier(effortToDefaultTier(detail.reasoning_effort));
     },
-    [setSessionSnapshot],
+    [setReasoningTier, setSessionSnapshot],
   );
 
   useEffect(() => {
@@ -133,11 +143,11 @@ export function App() {
           branch_mode: Boolean(options.branchMode),
           attachment_ids: attachmentIds,
           sandbox_mode: sandboxMode,
-          reasoning_effort: reasoningEffort,
+          reasoning_effort: tierToReasoningEffort(reasoningTier),
           active_skills: [],
           study_mode: studyMode,
           canvas_mode: canvasMode,
-          think_longer: thinkLonger,
+          think_longer: thinkLonger || reasoningTier === 'extra_high' || reasoningTier === 'pro',
         },
         {
           signal: controller.signal,
@@ -256,13 +266,12 @@ export function App() {
         <ChatComposer
           isStreaming={streaming.isStreaming}
           sandboxMode={sandboxMode}
-          reasoningEffort={reasoningEffort}
           studyMode={studyMode}
           canvasMode={canvasMode}
           thinkLonger={thinkLonger}
           attachments={attachments}
+          topBanner={<TempChatBanner />}
           onChangeSandbox={setSandboxMode}
-          onChangeReasoning={setReasoningEffort}
           onToggleMode={(mode) => {
             if (mode === 'study') setStudyMode((v) => !v);
             if (mode === 'canvas') setCanvasMode((v) => !v);

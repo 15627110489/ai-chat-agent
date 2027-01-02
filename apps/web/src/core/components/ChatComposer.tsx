@@ -1,18 +1,17 @@
-import type { Attachment, ReasoningEffort, SandboxMode } from '@app/contracts';
+import type { Attachment, SandboxMode } from '@app/contracts';
 import { ArrowUp, Paperclip, Square, X } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { slotRegistry } from '../slots/registry';
 
 interface ChatComposerProps {
   isStreaming: boolean;
   sandboxMode: SandboxMode;
-  reasoningEffort: ReasoningEffort;
   studyMode: boolean;
   canvasMode: boolean;
   thinkLonger: boolean;
   attachments: Attachment[];
+  topBanner?: ReactNode;
   onChangeSandbox: (mode: SandboxMode) => void;
-  onChangeReasoning: (effort: ReasoningEffort) => void;
   onToggleMode: (mode: 'study' | 'canvas' | 'think') => void;
   onUploadFile: (file: File) => void;
   onRemoveAttachment: (id: string) => void;
@@ -23,13 +22,12 @@ interface ChatComposerProps {
 export function ChatComposer({
   isStreaming,
   sandboxMode,
-  reasoningEffort,
   studyMode,
   canvasMode,
   thinkLonger,
   attachments,
+  topBanner,
   onChangeSandbox,
-  onChangeReasoning,
   onToggleMode,
   onUploadFile,
   onRemoveAttachment,
@@ -50,6 +48,10 @@ export function ChatComposer({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    const native = event.nativeEvent;
+    if (native.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       if (!isStreaming) {
@@ -65,6 +67,7 @@ export function ChatComposer({
 
   return (
     <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-3">
+      {topBanner}
       <div className="mx-auto max-w-3xl rounded-[var(--radius-composer)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 focus-within:border-[var(--border-strong)]">
         {attachments.length > 0 ? (
           <div className="mb-2 flex flex-wrap gap-1.5">
@@ -126,16 +129,9 @@ export function ChatComposer({
             <option value="workspace_write">工作区可写</option>
           </select>
 
-          <select
-            data-testid="reasoning-effort-select"
-            value={reasoningEffort}
-            onChange={(e) => onChangeReasoning(e.target.value as ReasoningEffort)}
-            className="rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-1 text-xs text-[var(--text-primary)] outline-none"
-          >
-            <option value="low">推理: 低 (快)</option>
-            <option value="medium">推理: 中</option>
-            <option value="high">推理: 高</option>
-          </select>
+          {toolbarSlots.map((slot) => (
+            <div key={slot.id}>{slot.render()}</div>
+          ))}
 
           <button type="button" onClick={() => onToggleMode('study')} className={modeClass(studyMode)}>
             学习
@@ -146,10 +142,6 @@ export function ChatComposer({
           <button type="button" onClick={() => onToggleMode('think')} className={modeClass(thinkLonger)}>
             深度思考
           </button>
-
-          {toolbarSlots.map((slot) => (
-            <div key={slot.id}>{slot.render()}</div>
-          ))}
 
           <div className="ml-auto">
             {isStreaming ? (
