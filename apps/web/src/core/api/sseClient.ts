@@ -5,12 +5,17 @@ export async function streamChat(
   payload: ChatRequest,
   options: {
     signal: AbortSignal;
+    temporaryChat?: boolean;
     onEvent: (event: SSEEvent) => void;
   },
 ): Promise<void> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (options.temporaryChat) {
+    headers['X-Temporary-Chat'] = '1';
+  }
   const response = await fetch(`/api/sessions/${sessionId}/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
     signal: options.signal,
   });

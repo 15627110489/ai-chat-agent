@@ -45,8 +45,10 @@ export class ChatService {
     request: ChatRequest,
     signalFromClient: AbortSignal,
     emit: (event: SSEEvent) => void,
+    options?: { temporaryChat?: boolean },
   ): Promise<void> {
     const startedAt = Date.now();
+    const temporaryChat = Boolean(options?.temporaryChat);
     const session = this.deps.sessions.getRow(sessionId);
     if (!session) {
       throw new AppError(ErrorCode.SESSION_NOT_FOUND, `Session ${sessionId} not found`, 404);
@@ -149,6 +151,7 @@ export class ChatService {
     const developerInstructions = await this.deps.contextPipeline.build({
       sessionId,
       projectId: session.projectId,
+      temporaryChat,
       systemPrompt: session.systemPrompt,
       studyMode: request.study_mode,
       canvasMode: request.canvas_mode,
@@ -256,14 +259,16 @@ export class ChatService {
           usage: accumulator.usage,
         };
         emit(donePayload);
-        this.deps.turnBus.emitTurnCompleted({
-          turnId,
-          sessionId,
-          userMessageText: promptText,
-          assistantMessageId,
-          sessionTitle: latestSession?.title ?? session.title,
-          isFirstTurn,
-        });
+        if (!temporaryChat) {
+          this.deps.turnBus.emitTurnCompleted({
+            turnId,
+            sessionId,
+            userMessageText: promptText,
+            assistantMessageId,
+            sessionTitle: latestSession?.title ?? session.title,
+            isFirstTurn,
+          });
+        }
       }
 
       this.deps.logger.log({

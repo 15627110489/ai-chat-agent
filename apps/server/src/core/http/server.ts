@@ -17,6 +17,7 @@ import { ChatService } from '../services/chatService.js';
 import { ProvidersService } from '../services/providersService.js';
 import { SessionsService } from '../services/sessionsService.js';
 import { SettingsService } from '../services/settingsService.js';
+import { registerMemoryFeature } from '../../features/memory/index.js';
 import { registerProjectsFeature } from '../../features/projects/index.js';
 import { DevLogger, registerDevLogRoute } from './devLogger.js';
 import { handleFastifyError } from './errors.js';
@@ -98,6 +99,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   });
 
   const projectsService = registerProjectsFeature(app, options.db, contextPipeline);
+  registerMemoryFeature(app, options.db, contextPipeline);
 
   const chatService = new ChatService({
     engine: options.engine,

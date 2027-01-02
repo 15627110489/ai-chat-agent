@@ -17,12 +17,14 @@ import {
   tierToReasoningEffort,
   useComposerStore,
 } from './features/composer';
+import { registerMemorySlots } from './features/memory';
 import { ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
 import { DesktopSidebar, useSidebarStore } from './features/sidebar';
 import { ScrollToBottomButton, SlashToolMenu, SlashToolTags, SlashTriggerButton, useSlashComposer } from './features/slash-tools';
 
 registerComposerSlots();
 registerProjectsSlots();
+registerMemorySlots();
 
 export function App() {
   const {
@@ -163,6 +165,7 @@ export function App() {
         },
         {
           signal: controller.signal,
+          temporaryChat: useComposerStore.getState().temporaryChat,
           onEvent: (event) => {
             applyStreamEvent(event);
             if (event.type === 'canvas_patch') {

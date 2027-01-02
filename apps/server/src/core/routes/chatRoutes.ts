@@ -49,16 +49,24 @@ export function registerChatRoutes(
     };
     reply.raw.on('close', onClose);
 
+    const temporaryChat = request.headers['x-temporary-chat'] === '1';
+
     try {
-      await chatService.streamChat(sessionId, body, clientAbort.signal, (event) => {
-        if (reply.raw.writableEnded || reply.raw.destroyed) {
-          return;
-        }
-        const validated = SSEEventSchema.safeParse(event);
-        if (validated.success) {
-          reply.raw.write(`data: ${JSON.stringify(validated.data)}\n\n`);
-        }
-      });
+      await chatService.streamChat(
+        sessionId,
+        body,
+        clientAbort.signal,
+        (event) => {
+          if (reply.raw.writableEnded || reply.raw.destroyed) {
+            return;
+          }
+          const validated = SSEEventSchema.safeParse(event);
+          if (validated.success) {
+            reply.raw.write(`data: ${JSON.stringify(validated.data)}\n\n`);
+          }
+        },
+        { temporaryChat },
+      );
     } finally {
       reply.raw.off('close', onClose);
       if (!reply.raw.writableEnded && !reply.raw.destroyed) {
