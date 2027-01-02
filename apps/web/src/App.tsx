@@ -1,17 +1,17 @@
 import type { Attachment, ReasoningEffort, SandboxMode, SessionSummary } from '@app/contracts';
-import { Moon, PanelRight, Sun } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from './core/api/client';
 import { streamChat } from './core/api/sseClient';
+import { AppHeader } from './core/components/AppHeader';
 import { ChatComposer } from './core/components/ChatComposer';
 import type { CanvasArtifact } from './core/components/MessageBubble';
 import { MessageList } from './core/components/MessageList';
 import { SettingsModal } from './core/components/SettingsModal';
-import { Sidebar } from './core/components/Sidebar';
 import { WorkbenchShell } from './core/components/WorkbenchShell';
 import { findLatestDescendant } from './core/store/messageTree';
 import { useChatCoreStore } from './core/store/useChatCoreStore';
 import { applyTheme, getInitialTheme, toggleTheme, type ThemeMode } from './core/styles/theme';
+import { DesktopSidebar, useSidebarStore } from './features/sidebar';
 
 export function App() {
   const {
@@ -26,6 +26,10 @@ export function App() {
     applyStreamEvent,
     finishStreaming,
   } = useChatCoreStore();
+
+  const sidebarCollapsed = useSidebarStore((s) => s.collapsed);
+  const toggleSidebar = useSidebarStore((s) => s.toggleCollapsed);
+  const setSidebarCollapsed = useSidebarStore((s) => s.setCollapsed);
 
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [engineMode, setEngineMode] = useState('codex');
@@ -44,6 +48,17 @@ export function App() {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (workbenchOpen && window.innerWidth < 1040) {
+        setSidebarCollapsed(true);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [setSidebarCollapsed, workbenchOpen]);
 
   const refreshSessions = useCallback(async () => {
     const list = await apiClient.listSessions();
@@ -179,14 +194,18 @@ export function App() {
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <Sidebar
+      <DesktopSidebar
         sessions={sessions}
         currentSessionId={currentSessionId}
         engineMode={engineMode}
+        isStreaming={streaming.isStreaming}
         onNewSession={() => void handleNewSession()}
         onSelectSession={(id) => void loadSession(id)}
         onTogglePin={(session) =>
           void apiClient.updateSession(session.id, { is_pinned: !session.is_pinned }).then(() => refreshSessions())
+        }
+        onRenameSession={(id, title) =>
+          void apiClient.updateSession(id, { title }).then(() => refreshSessions())
         }
         onDeleteSession={(id) =>
           void apiClient.deleteSession(id).then(async () => {
@@ -204,30 +223,15 @@ export function App() {
       />
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5 text-xs">
-          <div className="truncate font-medium text-[var(--text-primary)]">
-            {sessions.find((s) => s.id === currentSessionId)?.title ?? '新对话'}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="theme-toggle-btn"
-              onClick={() => setTheme((prev) => toggleTheme(prev))}
-              title={theme === 'dark' ? '切换浅色主题' : '切换深色主题'}
-              className="flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-            >
-              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setWorkbenchOpen((prev) => !prev)}
-              className="flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-            >
-              <PanelRight className="h-3.5 w-3.5" />
-              <span>工作台</span>
-            </button>
-          </div>
-        </header>
+        <AppHeader
+          title={sessions.find((s) => s.id === currentSessionId)?.title ?? '新对话'}
+          sidebarCollapsed={sidebarCollapsed}
+          theme={theme}
+          onExpandSidebar={toggleSidebar}
+          onNewSession={() => void handleNewSession()}
+          onToggleTheme={() => setTheme((prev) => toggleTheme(prev))}
+          onToggleWorkbench={() => setWorkbenchOpen((prev) => !prev)}
+        />
 
         <MessageList
           messages={messages}
