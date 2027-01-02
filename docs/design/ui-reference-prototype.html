@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ai-chat-agent 真实已有功能 × 最新版浅色视觉 1:1 对齐稿</title>
+  <style>
+    :root, [data-theme="light"] {
+      color-scheme: light;
+      --bg-sidebar: #f9f9f9;
+      --bg-canvas: #ffffff;
+      --bg-composer: #ffffff;
+      --bg-hover: rgba(0, 0, 0, 0.045);
+      --bg-active: #eaeaea;
+      --bg-user-bubble: #eaf2ff;
+      --bg-user-fade: linear-gradient(180deg, rgba(234, 242, 255, 0) 0%, #eaf2ff 48%, #eaf2ff 100%);
+      --bg-code-inline: #f3f4f6;
+      --bg-code-block: #f8f9fa;
+      --bg-popover: #ffffff;
+      --text-primary: #111111;
+      --text-secondary: #4b5563;
+      --text-muted: #8e8e93;
+      --text-link: #1d63ed;
+      --accent-blue: #1d63ed;
+      --accent-blue-hover: #1752c9;
+      --accent-write: #dc4c3e;
+      --border-subtle: #ececec;
+      --border-table: #efefef;
+      --border-composer: #e5e7eb;
+      --shadow-composer: 0 4px 22px rgba(0, 0, 0, 0.055);
+      --shadow-popover: 0 10px 30px rgba(0, 0, 0, 0.11), 0 0 0 1px rgba(0, 0, 0, 0.07);
+      --diff-add-bg: rgba(22, 163, 74, 0.10);
+      --diff-add-fg: #15803d;
+      --diff-del-bg: rgba(220, 38, 38, 0.09);
+      --diff-del-fg: #b91c1c;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-sidebar: #151515;
+      --bg-canvas: #1c1c1c;
+      --bg-composer: #242424;
+      --bg-hover: rgba(255, 255, 255, 0.06);
+      --bg-active: #2c2c2c;
+      --bg-user-bubble: #1e2d45;
+      --bg-user-fade: linear-gradient(180deg, rgba(30, 45, 69, 0) 0%, #1e2d45 48%, #1e2d45 100%);
+      --bg-code-inline: #2a2a2d;
+      --bg-code-block: #121214;
+      --bg-popover: #262626;
+      --text-primary: #efefef;
+      --text-secondary: #b4b4b8;
+      --text-muted: #86868b;
+      --text-link: #5c9dff;
+      --accent-blue: #2563eb;
+      --accent-blue-hover: #3b82f6;
+      --accent-write: #f06a5d;
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --border-table: rgba(255, 255, 255, 0.08);
+      --border-composer: rgba(255, 255, 255, 0.12);
+      --shadow-composer: 0 8px 28px rgba(0, 0, 0, 0.35);
+      --shadow-popover: 0 12px 34px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.10);
+      --diff-add-bg: rgba(74, 222, 128, 0.12);
+      --diff-add-fg: #86efac;
+      --diff-del-bg: rgba(248, 113, 113, 0.12);
+      --diff-del-fg: #fca5a5;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea { font-family: inherit; }
+
+    .workspace {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .icon-btn.is-active { background: var(--bg-active); color: var(--text-primary); }
+
+    /* ==================== 1. SIDEBAR (100% Real 009 Features Only) ==================== */
+    .sidebar {
+      width: 244px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      transition: width 0.18s ease;
+    }
+
+    .sidebar.is-collapsed {
+      width: 0;
+      border-right: none;
+      overflow: hidden;
+    }
+
+    .sb-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 10px 8px 14px;
+      position: relative;
+    }
+
+    /* Maps directly to useSidebarStore.mode ('chatgpt' | 'codex') */
+    .brand-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      padding: 2px 5px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .brand-btn:hover { background: var(--bg-hover); }
+
+    .brand-menu {
+      position: absolute;
+      top: 42px;
+      left: 12px;
+      width: 176px;
+      background: var(--bg-popover);
+      border-radius: 11px;
+      box-shadow: var(--shadow-popover);
+      padding: 5px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 60;
+    }
+
+    .brand-menu.is-open { display: flex; }
+
+    .pop-item {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 13px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+    }
+
+    .pop-item:hover { background: var(--bg-hover); }
+
+    .sb-search-box {
+      padding: 0 10px 8px;
+      display: none;
+    }
+
+    .sb-search-box.is-open { display: block; }
+
+    .sb-search-input {
+      width: 100%;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border-composer);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      padding: 0 9px;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    /* Only REAL action: New Chat (no fake Chandler / Automations!) */
+    .sb-actions {
+      padding: 0 8px 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .sb-new-btn {
+      appearance: none;
+      border: none;
+      width: 100%;
+      background: transparent;
+      color: var(--text-primary);
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 7px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .sb-new-btn:hover { background: var(--bg-hover); }
+
+    .sb-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 8px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sb-scroll::-webkit-scrollbar { width: 4px; }
+    .sb-scroll::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.22); border-radius: 99px; }
+
+    .sb-sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 3px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .sb-manage-link {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      cursor: pointer;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .sb-manage-link:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    .sb-folder-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 29px;
+      padding: 0 6px 0 8px;
+      border-radius: 7px;
+    }
+
+    .sb-folder-row:hover { background: var(--bg-hover); }
+
+    .sb-folder-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+    }
+
+    .sb-session-row {
+      display: flex;
+      align-items: center;
+      height: 30px;
+      padding: 0 6px 0 24px;
+      border-radius: 8px;
+      color: var(--text-secondary);
+    }
+
+    .sb-session-row.no-indent { padding-left: 8px; }
+    .sb-session-row:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .sb-session-row.is-active {
+      background: var(--bg-active);
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .sb-session-select {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 13px;
+      padding: 0;
+      cursor: pointer;
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, #000 84%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, #000 84%, transparent 100%);
+    }
+
+    .sb-row-ops {
+      display: none;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .sb-session-row:hover .sb-row-ops { display: flex; }
+
+    /* Footer: strictly SettingsModal trigger + real engine mode + theme toggle */
+    .sb-footer {
+      height: 44px;
+      padding: 0 10px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .sb-settings-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .sb-settings-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    /* ==================== 2. MAIN STAGE (Zero Fake Header Icons) ==================== */
+    .main-stage {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-canvas);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 44px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .session-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Right header ONLY has real controls: TempChat toggle + Theme + Right Workbench Rail */
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ghost-tag-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ghost-tag-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .ghost-tag-btn.is-active {
+      background: var(--bg-user-bubble);
+      color: var(--accent-blue);
+      font-weight: 500;
+    }
+
+    /* Empty State: Clean centered greeting, zero debug prose, zero fake cards */
+    .empty-view {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px 48px;
+      gap: 22px;
+    }
+
+    .empty-view.is-visible { display: flex; }
+
+    .empty-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    /* Conversation Stream */
+    .chat-view {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-view.is-hidden { display: none; }
+
+    .temp-banner {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 4px 12px;
+      display: none;
+    }
+
+    .temp-banner.is-on { display: block; }
+
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 24px 24px;
+    }
+
+    .chat-scroll::-webkit-scrollbar { width: 6px; }
+    .chat-scroll::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.22); border-radius: 99px; }
+
+    .chat-col {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* User Turn: Ice-blue bubble + real hover Edit (branch resend) */
+    .user-turn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    .user-bubble {
+      background: var(--bg-user-bubble);
+      color: var(--text-primary);
+      border-radius: 18px;
+      padding: 10px 16px;
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 68%;
+      position: relative;
+    }
+
+    .user-bubble.is-folded {
+      max-height: 74px;
+      overflow: hidden;
+      padding-bottom: 28px;
+    }
+
+    .fold-mask {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 38px;
+      background: var(--bg-user-fade);
+      display: flex;
+      align-items: flex-end;
+      padding: 0 16px 6px;
+    }
+
+    .fold-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .user-hover-bar {
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .user-turn:hover .user-hover-bar { opacity: 1; }
+
+    /* Assistant Turn: Borderless ReasoningCard + Minimal ToolCard + Clean Table */
+    .assistant-turn {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .reasoning-line {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      width: fit-content;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .reasoning-line:hover { color: var(--text-primary); }
+
+    .reasoning-body {
+      display: none;
+      border-left: 2px solid var(--border-composer);
+      padding-left: 12px;
+      font-size: 12.8px;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    .reasoning-body.is-open { display: block; }
+
+    /* Maps to existing ToolCard (name, args, output, status) */
+    .tool-line {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      padding: 2px 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+    }
+
+    .tool-line:hover { color: var(--text-primary); }
+
+    .tool-payload {
+      display: none;
+      background: var(--bg-code-block);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: "SF Mono", ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .tool-payload.is-open { display: block; }
+
+    .prose {
+      font-size: 14.2px;
+      line-height: 1.72;
+      color: var(--text-primary);
+    }
+
+    .prose p { margin: 0 0 10px; }
+    .prose p:last-child { margin: 0; }
+
+    .code-inline {
+      font-family: "SF Mono", ui-monospace, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--bg-code-inline);
+      border: 1px solid var(--border-composer);
+      border-radius: 5px;
+      padding: 1px 6px;
+    }
+
+    .clean-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 12px;
+      font-size: 13.5px;
+    }
+
+    .clean-table th {
+      text-align: left;
+      font-weight: 600;
+      padding: 7px 12px 7px 0;
+      border-bottom: 1px solid var(--border-table);
+    }
+
+    .clean-table td {
+      padding: 8px 12px 8px 0;
+      border-bottom: 1px solid var(--border-table);
+    }
+
+    /* Maps to canvas_patch MessagePart */
+    .canvas-card-btn {
+      appearance: none;
+      border: 1px solid var(--border-composer);
+      background: var(--bg-sidebar);
+      color: var(--text-primary);
+      border-radius: 12px;
+      padding: 9px 13px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+    }
+
+    .canvas-card-btn:hover { background: var(--bg-hover); }
+
+    /* Assistant Footer: ONLY Copy + Regenerate + < 1/2 > Branch Switcher! (No fake thumbs/audio!) */
+    .assistant-footer {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-muted);
+    }
+
+    .branch-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      margin-left: 2px;
+    }
+
+    /* ==================== 3. COMPOSER (Strictly 009 Real Props Only!) ==================== */
+    .composer-shell {
+      max-width: 768px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 24px 16px;
+    }
+
+    .empty-view .composer-shell {
+      padding: 0;
+      max-width: 700px;
+    }
+
+    .composer-card {
+      background: var(--bg-composer);
+      border: 1px solid var(--border-composer);
+      border-radius: 22px;
+      box-shadow: var(--shadow-composer);
+      padding: 12px 14px 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+
+    .tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tags-row:empty { display: none; }
+
+    .slash-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-user-bubble);
+      color: var(--accent-blue);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 2px 9px;
+      border-radius: 99px;
+    }
+
+    .slash-tag button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .composer-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.55;
+      resize: none;
+      outline: none;
+      min-height: 26px;
+    }
+
+    .composer-input::placeholder { color: var(--text-muted); }
+
+    .composer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Maps directly to real SandboxMode ('read_only' | 'workspace_write') */
+    .sandbox-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .sandbox-btn.is-write { color: var(--accent-write); }
+    .sandbox-btn:hover { background: var(--bg-hover); }
+
+    /* Maps directly to real 5-tier ReasoningSlider */
+    .effort-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.8px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .effort-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    .blue-send-btn {
+      appearance: none;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: var(--accent-blue);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: opacity 0.14s ease, background 0.14s ease;
+    }
+
+    .blue-send-btn:hover { background: var(--accent-blue-hover); }
+    .blue-send-btn:disabled { opacity: 0.32; cursor: default; }
+
+    /* Slash Tool Menu (existing SlashToolMenu) */
+    .slash-pop {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 14px;
+      width: 220px;
+      background: var(--bg-popover);
+      border-radius: 12px;
+      box-shadow: var(--shadow-popover);
+      padding: 5px;
+      display: none;
+      flex-direction: column;
+      z-index: 50;
+    }
+
+    .slash-pop.is-open { display: flex; }
+
+    /* 5-Tier Reasoning Effort Popover (existing ReasoningSlider) */
+    .effort-pop {
+      position: absolute;
+      bottom: 48px;
+      right: 14px;
+      width: 210px;
+      background: var(--bg-popover);
+      border-radius: 12px;
+      box-shadow: var(--shadow-popover);
+      padding: 6px;
+      display: none;
+      flex-direction: column;
+      z-index: 50;
+    }
+
+    .effort-pop.is-open { display: flex; }
+
+    /* ==================== 4. RIGHT RAIL (Real 009 Canvas / SplitDiff / ProjectFiles) ==================== */
+    .right-rail {
+      width: 400px;
+      flex-shrink: 0;
+      border-left: 1px solid var(--border-subtle);
+      background: var(--bg-sidebar);
+      display: none;
+      flex-direction: column;
+    }
+
+    .right-rail.is-open { display: flex; }
+
+    .rail-header {
+      height: 44px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .rail-tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .rail-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      font-size: 12.5px;
+    }
+
+    /* ==================== 5. REAL SETTINGS MODAL (Providers / Memory / MCP) ==================== */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 80;
+    }
+
+    .modal-mask.is-open { display: flex; }
+
+    .modal-card {
+      width: min(560px, 92vw);
+      background: var(--bg-popover);
+      border-radius: 16px;
+      box-shadow: var(--shadow-popover);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace">
+    <!-- 1. Left Sidebar (Strictly 009 Real Features) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-header">
+        <button type="button" class="brand-btn" id="btn-brand">
+          <span id="brand-label">Codex</span>
+          <span style="font-size:12px;color:var(--text-muted);font-weight:400;">⌄</span>
+        </button>
+        <div style="display:flex;gap:2px;">
+          <button type="button" class="icon-btn" id="btn-sb-search" title="搜索对话标题">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><line x1="19.5" y1="19.5" x2="15.8" y2="15.8"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btn-sb-collapse" title="收起侧边栏">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+          </button>
+        </div>
+
+        <!-- Maps to existing SidebarMode ('chatgpt' | 'codex') -->
+        <div class="brand-menu" id="brand-menu">
+          <button type="button" class="pop-item" data-mode="Codex"><span>Codex 模式</span><span style="color:var(--text-muted);font-size:12px;">工作区视图</span></button>
+          <button type="button" class="pop-item" data-mode="ChatGPT"><span>ChatGPT 模式</span><span style="color:var(--text-muted);font-size:12px;">全部分组</span></button>
+        </div>
+      </div>
+
+      <div class="sb-search-box" id="sb-search-box">
+        <input id="sb-search-input" class="sb-search-input" type="text" placeholder="搜索已有会话标题…" />
+      </div>
+
+      <div class="sb-actions">
+        <button type="button" class="sb-new-btn" id="btn-new-session">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>新聊天</span>
+        </button>
+      </div>
+
+      <div class="sb-scroll" id="sb-scroll-list">
+        <div id="pinned-section">
+          <div class="sb-sec-head"><span>置顶</span></div>
+          <div class="sb-session-row no-indent" id="pinned-demo-row" data-view="chat">
+            <button type="button" class="sb-session-select">纯 TS 微内核与 S01–S10 基线</button>
+            <div class="sb-row-ops">
+              <button type="button" class="icon-btn" id="btn-pin-toggle" style="width:22px;height:22px;" title="切换置顶状态">📌</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sb-sec-head">
+            <span>项目</span>
+            <button type="button" class="sb-manage-link" id="btn-open-projects">管理</button>
+          </div>
+
+          <div class="sb-folder-row">
+            <button type="button" class="sb-folder-btn" id="btn-toggle-proj">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>ai-chat-agent</span>
+            </button>
+            <button type="button" class="icon-btn" id="btn-new-proj-chat" style="width:22px;height:22px;" title="在此项目新建对话">+</button>
+          </div>
+
+          <div id="proj-sessions">
+            <div class="sb-session-row is-active" data-view="chat">
+              <button type="button" class="sb-session-select">仅保留真实功能 · 对齐最新版浅色皮肤</button>
+            </div>
+            <div class="sb-session-row" data-view="empty">
+              <button type="button" class="sb-session-select">新对话（空状态居中预览）</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="recent-section">
+          <div class="sb-sec-head"><span>最近</span></div>
+          <div class="sb-session-row no-indent" data-view="chat">
+            <button type="button" class="sb-session-select">MCP 服务探活与长期记忆隔离测试</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-footer">
+        <button type="button" class="sb-settings-btn" id="btn-open-settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>设置 · 记忆 · MCP</span>
+        </button>
+        <button type="button" class="icon-btn" id="btn-theme" title="切换浅色/深色主题">◐</button>
+      </div>
+    </aside>
+
+    <!-- 2. Main Center Stage -->
+    <main class="main-stage">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn" id="btn-sb-expand" style="display:none;" title="展开侧边栏">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+          </button>
+          <span class="session-title" id="header-title">仅保留真实功能 · 对齐最新版浅色皮肤</span>
+        </div>
+
+        <!-- Strictly 009 existing controls only! -->
+        <div class="topbar-right">
+          <button type="button" class="ghost-tag-btn" id="btn-temp-chat" title="临时对话（已实现：不注入/不保存记忆）">临时对话</button>
+          <button type="button" class="icon-btn" id="btn-rail-toggle" title="右侧工作台（已实现：Canvas / SplitDiff / 项目文件）">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Empty State View -->
+      <section class="empty-view" id="view-empty">
+        <h1 class="empty-title">有什么可以帮你的？</h1>
+        <div id="mount-empty" style="width:100%;max-width:700px;"></div>
+      </section>
+
+      <!-- Active Conversation View -->
+      <section class="chat-view" id="view-chat">
+        <div class="temp-banner" id="temp-banner">临时对话已开启 · 不会读取或保存历史记忆</div>
+
+        <div class="chat-scroll" id="chat-scroll">
+          <div class="chat-col" id="chat-col">
+            <!-- User Turn -->
+            <div class="user-turn">
+              <div class="user-bubble is-folded" id="user-bubble-1">
+                按我截图这套最新版浅色视觉把界面换干净，但千万不要乱塞还没开发的假功能（比如假菜单栏、假语音按钮、假 Tab 续写、假模型切换提示线、假点赞朗读），只保留 009 分支真正已经写好跑通的功能，没开发的空着就行！
+                <div class="fold-mask" id="fold-mask-1">
+                  <button type="button" class="fold-btn" id="btn-unfold-1">显示更多 ∨</button>
+                </div>
+              </div>
+              <div class="user-hover-bar">
+                <button type="button" class="icon-btn" id="btn-edit-resend" style="width:24px;height:24px;" title="编辑重发（触发真实分支树）">✎</button>
+              </div>
+            </div>
+
+            <!-- Assistant Turn -->
+            <div class="assistant-turn">
+              <!-- Real ReasoningCard (borderless elapsed line) -->
+              <button type="button" class="reasoning-line" id="btn-reasoning">
+                <span>用时 3.2秒</span>
+                <span id="reasoning-caret">›</span>
+              </button>
+              <div class="reasoning-body" id="reasoning-body">
+                核对 009-ts-monorepo-core 现有真实接口：保留会话树与分支切换、置顶/项目/最近分组、5 档推理强度、只读/工作区可写两档沙盒、/ 工具标签、临时对话、附件上传、右侧 Canvas/SplitDiff/项目文件树，以及设置弹窗中的 Provider/Memory/MCP；剔除全部未开发占位按钮。
+              </div>
+
+              <!-- Real ToolCard (minimal collapsible line) -->
+              <button type="button" class="tool-line" id="btn-tool">
+                <span style="color:#16a34a;">✓</span>
+                <span>已调用工具 <span class="code-inline">workspace.list_files</span></span>
+                <span id="tool-caret">›</span>
+              </button>
+              <div class="tool-payload" id="tool-payload">
+                参数: { "path": "apps/web/src/features" }<br>
+                输出: canvas / chat-stream / composer / mcp / memory / projects / sidebar / slash-tools
+              </div>
+
+              <div class="prose" id="assistant-prose"></div>
+
+              <!-- Real canvas_patch card trigger -->
+              <button type="button" class="canvas-card-btn" id="btn-open-canvas-card">
+                <span style="color:var(--accent-blue);">◧</span>
+                <span>查看右侧工作台（已实现的 Canvas / SplitDiff / 项目文件列表）</span>
+              </button>
+
+              <!-- Strictly Real Assistant Footer: Copy + Regenerate + < 1/2 > Branch Switcher -->
+              <div class="assistant-footer">
+                <button type="button" class="icon-btn" id="btn-copy" style="width:26px;height:26px;" title="复制回复">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+                <button type="button" class="icon-btn" id="btn-regen" style="width:26px;height:26px;" title="重新生成">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                </button>
+                <div class="branch-box">
+                  <button type="button" class="icon-btn" id="btn-prev-branch" style="width:22px;height:22px;">‹</button>
+                  <span id="branch-text">1 / 2</span>
+                  <button type="button" class="icon-btn" id="btn-next-branch" style="width:22px;height:22px;">›</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="mount-chat"></div>
+      </section>
+    </main>
+
+    <!-- 3. Right Rail (Strictly 009 existing 3 panels: Canvas / SplitDiff / ProjectFiles) -->
+    <aside class="right-rail" id="right-rail">
+      <div class="rail-header">
+        <div class="rail-tabs">
+          <button type="button" class="ghost-tag-btn is-active" data-rail="canvas">Canvas</button>
+          <button type="button" class="ghost-tag-btn" data-rail="diff">Split Diff</button>
+          <button type="button" class="ghost-tag-btn" data-rail="files">项目文件</button>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-rail">✕</button>
+      </div>
+      <div class="rail-body" id="rail-body"></div>
+    </aside>
+  </div>
+
+  <!-- Shared Clean Composer (100% Real 009 Props Only!) -->
+  <div style="display:none;">
+    <div class="composer-shell" id="composer-shell">
+      <div class="composer-card">
+        <!-- Existing SlashToolMenu -->
+        <div class="slash-pop" id="slash-pop">
+          <button type="button" class="pop-item" data-slash="/Search"><span>/Search</span><span style="color:var(--text-muted);font-size:12px;">搜索技能</span></button>
+          <button type="button" class="pop-item" data-slash="/Canvas"><span>/Canvas</span><span style="color:var(--text-muted);font-size:12px;">画布模式</span></button>
+          <button type="button" class="pop-item" data-slash="/Study"><span>/Study</span><span style="color:var(--text-muted);font-size:12px;">学习引导</span></button>
+          <button type="button" class="pop-item" data-slash="/Plan"><span>/Plan</span><span style="color:var(--text-muted);font-size:12px;">深度规划</span></button>
+        </div>
+
+        <!-- Existing 5-tier ReasoningTier Store -->
+        <div class="effort-pop" id="effort-pop">
+          <button type="button" class="pop-item" data-tier="极速"><span>Instant · 极速</span><span style="color:var(--text-muted);font-size:12px;">low</span></button>
+          <button type="button" class="pop-item" data-tier="标准"><span>Medium · 标准</span><span style="color:var(--text-muted);font-size:12px;">medium</span></button>
+          <button type="button" class="pop-item" data-tier="高"><span>High · 高</span><span style="color:var(--text-muted);font-size:12px;">high ✓</span></button>
+          <button type="button" class="pop-item" data-tier="超高"><span>Extra High · 超高</span><span style="color:var(--text-muted);font-size:12px;">high+think</span></button>
+          <button type="button" class="pop-item" data-tier="Pro"><span>Pro · 深度推演</span><span style="color:var(--text-muted);font-size:12px;">high+think</span></button>
+        </div>
+
+        <div class="tags-row" id="tags-row"></div>
+
+        <textarea
+          id="composer-textarea"
+          class="composer-input"
+          rows="1"
+          placeholder="输入消息…（输入 / 选择模式，Enter 发送）"
+        ></textarea>
+
+        <div class="composer-toolbar">
+          <!-- Bottom-left: ONLY real Attachment Upload + Slash Trigger + Real 2-state SandboxMode -->
+          <div class="toolbar-left">
+            <button type="button" class="icon-btn" id="btn-attach" title="上传附件 (已有 /api/attachments)" style="font-size:18px;">+</button>
+            <button type="button" class="ghost-tag-btn" id="btn-slash" title="选择工具/模式">/</button>
+            <button type="button" class="sandbox-btn is-write" id="btn-sandbox" title="切换 Codex 沙盒权限 (read_only / workspace_write)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span id="sandbox-text">工作区可写</span>
+            </button>
+          </div>
+
+          <!-- Bottom-right: ONLY real Reasoning Tier + Royal-Blue Send/Stop Circle (NO fake mic, NO fake model label!) -->
+          <div class="toolbar-right">
+            <button type="button" class="effort-btn" id="btn-effort" title="调节思考强度">思考: 高</button>
+            <button type="button" class="blue-send-btn" id="btn-send" disabled title="发送">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Settings / Projects Modal Preview -->
+  <div class="modal-mask" id="modal-mask">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <strong id="modal-title">设置面板（全部对应 009 已有真实插槽）</strong>
+        <button type="button" class="icon-btn" id="btn-close-modal">✕</button>
+      </div>
+      <div style="font-size:13px;color:var(--text-secondary);line-height:1.65;" id="modal-desc"></div>
+    </div>
+  </div>
+
+  <script>
+    const BRANCH_REPLIES = [
+      `<p>已将所有未开发功能全部清空留白，<strong>零假按钮、零多余状态，100% 绑定 <span class="code-inline">009-ts-monorepo-core</span> 现有真实接口</strong>：</p>
+       <table class="clean-table">
+         <thead>
+           <tr><th style="width:32%;">界面区域</th><th>保留的 009 真实功能</th><th>已剔除的未开发项（留空）</th></tr>
+         </thead>
+         <tbody>
+           <tr><td>左侧栏</td><td><span class="code-inline">Codex/ChatGPT</span> 模式、搜索、新聊天、置顶/项目/最近、设置与主题</td><td>删掉假顶部菜单栏、前进后退、自动化假入口与假头像</td></tr>
+           <tr><td>消息流</td><td>冰蓝气泡折叠、编辑重发、<span class="code-inline">用时 X秒 ›</span> 思考链、工具卡、复制/重生成/<span class="code-inline">1/2</span> 分支</td><td>删掉假点赞点踩、假语音朗读、假模型变更分割线</td></tr>
+           <tr><td>底部输入框</td><td><span class="code-inline">+</span> 附件上传、<span class="code-inline">/</span> 模式菜单、<span class="code-inline">只读 / 工作区可写</span> 两档沙盒、5 档思考强度、亮蓝发送圆钮</td><td>删掉假 Tab 幽灵续写、假麦克风、假完全访问第 3 档与假模型按钮</td></tr>
+         </tbody>
+       </table>`,
+      `<p>这是真实消息树的分支 <span class="code-inline">2 / 2</span> 回复：这样改只替换前端组件的 JSX 皮肤与 <span class="code-inline">tokens.css</span> 色值，<strong>不增加任何假字段、不污染 Store，现有 Vitest 单测和后端逻辑一行都不用乱动</strong>。</p>`
+    ];
+
+    const RAIL_VIEWS = {
+      canvas: '<div style="font-weight:600;margin-bottom:6px;">Canvas 产物编辑区（对应已有 CanvasRightRail）</div><div style="color:var(--text-secondary);">承接 SSE 推送的 canvas_patch 产物，支持直接在线编辑与切到 Split Diff 对比修改。</div>',
+      diff: '<div style="font-family:monospace;line-height:1.7;"><div class="diff-l diff-d">- 8 个带边框的深灰输入栏小方盒</div><div class="diff-l diff-a">+ 纯白通透圆角框 + 真实已有控件极简排布</div></div>',
+      files: '<div style="font-family:monospace;line-height:1.8;color:var(--text-secondary);">📁 apps/server<br>📁 apps/web<br>📁 apps/desktop<br>📁 packages/contracts<br><span style="color:var(--text-muted);">（对应已有 /api/projects/:id/files 接口）</span></div>'
+    };
+
+    let branchIdx = 0;
+    let isWriteSandbox = true;
+    let activeTags = [];
+    let activeRailTab = 'canvas';
+
+    const composerShell = document.getElementById('composer-shell');
+    const mountEmpty = document.getElementById('mount-empty');
+    const mountChat = document.getElementById('mount-chat');
+    const viewEmpty = document.getElementById('view-empty');
+    const viewChat = document.getElementById('view-chat');
+    const textarea = document.getElementById('composer-textarea');
+    const btnSend = document.getElementById('btn-send');
+    const slashPop = document.getElementById('slash-pop');
+    const effortPop = document.getElementById('effort-pop');
+    const brandMenu = document.getElementById('brand-menu');
+    const rightRail = document.getElementById('right-rail');
+
+    function setStageView(mode) {
+      const empty = mode === 'empty';
+      viewEmpty.classList.toggle('is-visible', empty);
+      viewChat.classList.toggle('is-hidden', empty);
+      document.getElementById('header-title').textContent = empty
+        ? '新对话'
+        : '仅保留真实功能 · 对齐最新版浅色皮肤';
+      if (empty) {
+        mountEmpty.appendChild(composerShell);
+      } else {
+        mountChat.appendChild(composerShell);
+      }
+    }
+
+    function renderBranch() {
+      document.getElementById('assistant-prose').innerHTML = BRANCH_REPLIES[branchIdx];
+      document.getElementById('branch-text').textContent = `${branchIdx + 1} / ${BRANCH_REPLIES.length}`;
+    }
+
+    function renderRail() {
+      document.querySelectorAll('[data-rail]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.rail === activeRailTab);
+      });
+      document.getElementById('rail-body').innerHTML = RAIL_VIEWS[activeRailTab];
+    }
+
+    function renderTags() {
+      const row = document.getElementById('tags-row');
+      row.replaceChildren();
+      activeTags.forEach((tag) => {
+        const span = document.createElement('span');
+        span.className = 'slash-tag';
+        span.textContent = tag + ' ';
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.textContent = '×';
+        x.addEventListener('click', () => {
+          activeTags = activeTags.filter((t) => t !== tag);
+          renderTags();
+          syncSendState();
+        });
+        span.appendChild(x);
+        row.appendChild(span);
+      });
+    }
+
+    function syncSendState() {
+      btnSend.disabled = !textarea.value.trim() && activeTags.length === 0;
+    }
+
+    function sendTurn() {
+      const text = textarea.value.trim();
+      if (!text && activeTags.length === 0) return;
+      const prefix = activeTags.length ? activeTags.join(' ') + ' ' : '';
+      textarea.value = '';
+      activeTags = [];
+      renderTags();
+      syncSendState();
+      setStageView('chat');
+
+      const col = document.getElementById('chat-col');
+      const ut = document.createElement('div');
+      ut.className = 'user-turn';
+      const ub = document.createElement('div');
+      ub.className = 'user-bubble';
+      ub.textContent = prefix + text;
+      ut.appendChild(ub);
+      col.appendChild(ut);
+
+      const at = document.createElement('div');
+      at.className = 'assistant-turn';
+      const rl = document.createElement('div');
+      rl.className = 'reasoning-line';
+      rl.textContent = '用时 1.1秒 ›';
+      const pr = document.createElement('div');
+      pr.className = 'prose';
+      const p = document.createElement('p');
+      p.textContent = '消息已通过真实 ChatComposer 状态流发送，界面无任何多余占位控件。';
+      pr.appendChild(p);
+      at.appendChild(rl);
+      at.appendChild(pr);
+      col.appendChild(at);
+
+      const sc = document.getElementById('chat-scroll');
+      sc.scrollTop = sc.scrollHeight;
+    }
+
+    // Sidebar controls
+    const sidebar = document.getElementById('sidebar');
+    const btnExpand = document.getElementById('btn-sb-expand');
+    document.getElementById('btn-sb-collapse').addEventListener('click', () => {
+      sidebar.classList.add('is-collapsed');
+      btnExpand.style.display = 'inline-flex';
+    });
+    btnExpand.addEventListener('click', () => {
+      sidebar.classList.remove('is-collapsed');
+      btnExpand.style.display = 'none';
+    });
+
+    document.getElementById('btn-brand').addEventListener('click', (e) => {
+      e.stopPropagation();
+      brandMenu.classList.toggle('is-open');
+    });
+    document.querySelectorAll('#brand-menu .pop-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        document.getElementById('brand-label').textContent = item.dataset.mode;
+        brandMenu.classList.remove('is-open');
+      });
+    });
+
+    document.getElementById('btn-sb-search').addEventListener('click', () => {
+      const box = document.getElementById('sb-search-box');
+      const open = box.classList.toggle('is-open');
+      if (open) document.getElementById('sb-search-input').focus();
+    });
+
+    document.getElementById('sb-search-input').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.sb-session-row').forEach((row) => {
+        const txt = row.textContent.toLowerCase();
+        row.style.display = !q || txt.includes(q) ? 'flex' : 'none';
+      });
+    });
+
+    document.getElementById('btn-new-session').addEventListener('click', () => setStageView('empty'));
+    document.getElementById('btn-new-proj-chat').addEventListener('click', () => setStageView('empty'));
+    document.getElementById('btn-toggle-proj').addEventListener('click', () => {
+      const box = document.getElementById('proj-sessions');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    });
+
+    document.querySelectorAll('.sb-session-select').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = btn.closest('.sb-session-row');
+        if (!row) return;
+        document.querySelectorAll('.sb-session-row').forEach((r) => r.classList.remove('is-active'));
+        row.classList.add('is-active');
+        const mode = row.dataset.view || 'chat';
+        setStageView(mode);
+        if (mode !== 'empty') {
+          document.getElementById('header-title').textContent = btn.textContent.trim();
+        }
+      });
+    });
+
+    let isPinnedDemo = true;
+    document.getElementById('btn-pin-toggle').addEventListener('click', (e) => {
+      e.stopPropagation();
+      isPinnedDemo = !isPinnedDemo;
+      const row = document.getElementById('pinned-demo-row');
+      const pinSec = document.getElementById('pinned-section');
+      const recSec = document.getElementById('recent-section');
+      if (isPinnedDemo) {
+        pinSec.appendChild(row);
+        pinSec.querySelector('.sb-sec-head').style.display = 'flex';
+        e.currentTarget.style.opacity = '1';
+      } else {
+        recSec.appendChild(row);
+        pinSec.querySelector('.sb-sec-head').style.display = 'none';
+        e.currentTarget.style.opacity = '0.45';
+      }
+    });
+
+    // Modals (Settings & Projects)
+    const modalMask = document.getElementById('modal-mask');
+    function openInfoModal(title, desc) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-desc').textContent = desc;
+      modalMask.classList.add('is-open');
+    }
+    document.getElementById('btn-open-settings').addEventListener('click', () => {
+      openInfoModal('设置（对应已有 SettingsModal）', '此处完整保留你 009 分支已经开发好的 4 个真实 Tab：模型端点 (Providers)、个性化偏好 (Settings)、长期记忆管理 (MemorySettingsTab) 与 MCP 服务探活配置 (McpSettingsTab)。');
+    });
+    document.getElementById('btn-open-projects').addEventListener('click', () => {
+      openInfoModal('项目管理（对应已有 ProjectsModal）', '此处直接打开你 009 分支已实现的 ProjectsModal，支持创建/编辑项目名称、绑定本地 workspace_path 与项目独立指令。');
+    });
+    document.getElementById('btn-close-modal').addEventListener('click', () => modalMask.classList.remove('is-open'));
+    modalMask.addEventListener('click', (e) => { if (e.target === modalMask) modalMask.classList.remove('is-open'); });
+
+    // Theme & Temp Chat
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      const root = document.documentElement;
+      root.setAttribute('data-theme', root.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    });
+
+    document.getElementById('btn-temp-chat').addEventListener('click', (e) => {
+      const on = e.currentTarget.classList.toggle('is-active');
+      document.getElementById('temp-banner').classList.toggle('is-on', on);
+    });
+
+    // Message interactions
+    document.getElementById('btn-unfold-1').addEventListener('click', () => {
+      document.getElementById('user-bubble-1').classList.remove('is-folded');
+      document.getElementById('fold-mask-1').style.display = 'none';
+    });
+
+    document.getElementById('btn-edit-resend').addEventListener('click', () => {
+      textarea.value = '按最新版浅色视觉把界面换干净，只保留 009 分支真实已有的功能';
+      syncSendState();
+      textarea.focus();
+    });
+
+    document.getElementById('btn-reasoning').addEventListener('click', () => {
+      const open = document.getElementById('reasoning-body').classList.toggle('is-open');
+      document.getElementById('reasoning-caret').textContent = open ? '⌄' : '›';
+    });
+
+    document.getElementById('btn-tool').addEventListener('click', () => {
+      const open = document.getElementById('tool-payload').classList.toggle('is-open');
+      document.getElementById('tool-caret').textContent = open ? '⌄' : '›';
+    });
+
+    document.getElementById('btn-prev-branch').addEventListener('click', () => {
+      branchIdx = (branchIdx - 1 + BRANCH_REPLIES.length) % BRANCH_REPLIES.length;
+      renderBranch();
+    });
+    document.getElementById('btn-next-branch').addEventListener('click', () => {
+      branchIdx = (branchIdx + 1) % BRANCH_REPLIES.length;
+      renderBranch();
+    });
+    document.getElementById('btn-regen').addEventListener('click', () => {
+      branchIdx = (branchIdx + 1) % BRANCH_REPLIES.length;
+      renderBranch();
+    });
+    document.getElementById('btn-copy').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const txt = document.getElementById('assistant-prose').innerText || '';
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).catch(() => {});
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = txt;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+      } catch (_) {}
+      const prev = btn.innerHTML;
+      btn.textContent = '✓';
+      setTimeout(() => { btn.innerHTML = prev; }, 1100);
+    });
+
+    // Right rail
+    document.getElementById('btn-rail-toggle').addEventListener('click', () => rightRail.classList.toggle('is-open'));
+    document.getElementById('btn-open-canvas-card').addEventListener('click', () => rightRail.classList.add('is-open'));
+    document.getElementById('btn-close-rail').addEventListener('click', () => rightRail.classList.remove('is-open'));
+    document.querySelectorAll('[data-rail]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeRailTab = btn.dataset.rail;
+        renderRail();
+      });
+    });
+
+    // Composer controls
+    document.getElementById('btn-attach').addEventListener('click', () => {
+      if (!activeTags.includes('📎 README.md')) activeTags.push('📎 README.md');
+      renderTags();
+      syncSendState();
+    });
+
+    document.getElementById('btn-slash').addEventListener('click', (e) => {
+      e.stopPropagation();
+      slashPop.classList.toggle('is-open');
+      effortPop.classList.remove('is-open');
+    });
+
+    document.querySelectorAll('#slash-pop .pop-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        const s = item.dataset.slash;
+        if (s && !activeTags.includes(s)) activeTags.push(s);
+        if (textarea.value === '/') textarea.value = '';
+        slashPop.classList.remove('is-open');
+        renderTags();
+        syncSendState();
+        textarea.focus();
+      });
+    });
+
+    document.getElementById('btn-sandbox').addEventListener('click', (e) => {
+      isWriteSandbox = !isWriteSandbox;
+      e.currentTarget.classList.toggle('is-write', isWriteSandbox);
+      document.getElementById('sandbox-text').textContent = isWriteSandbox ? '工作区可写' : '只读沙盒';
+    });
+
+    document.getElementById('btn-effort').addEventListener('click', (e) => {
+      e.stopPropagation();
+      effortPop.classList.toggle('is-open');
+      slashPop.classList.remove('is-open');
+    });
+    document.querySelectorAll('#effort-pop .pop-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        document.getElementById('btn-effort').textContent = '思考: ' + item.dataset.tier;
+        effortPop.classList.remove('is-open');
+      });
+    });
+
+    textarea.addEventListener('input', () => {
+      syncSendState();
+      if (textarea.value === '/') slashPop.classList.add('is-open');
+      else slashPop.classList.remove('is-open');
+    });
+    textarea.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') {
+        slashPop.classList.remove('is-open');
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendTurn();
+      }
+    });
+    btnSend.addEventListener('click', sendTurn);
+
+    document.addEventListener('click', () => {
+      brandMenu.classList.remove('is-open');
+      slashPop.classList.remove('is-open');
+      effortPop.classList.remove('is-open');
+    });
+
+    // Init
+    renderBranch();
+    renderRail();
+    setStageView('chat');
+  </script>
+</body>
+</html>
