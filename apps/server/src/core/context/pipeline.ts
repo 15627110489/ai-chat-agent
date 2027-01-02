@@ -1,5 +1,7 @@
 export interface ContextBuildInput {
   sessionId: string;
+  projectId?: string | null;
+  temporaryChat?: boolean;
   systemPrompt: string;
   studyMode: boolean;
   canvasMode: boolean;

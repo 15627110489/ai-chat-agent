@@ -26,6 +26,7 @@ export interface ChatServiceDeps {
   providers: ProvidersService;
   attachments: AttachmentsService;
   logger: DevLogger;
+  resolveWorkingDirectory?: (projectId: string | null) => string;
 }
 
 export class ChatService {
@@ -147,6 +148,7 @@ export class ChatService {
 
     const developerInstructions = await this.deps.contextPipeline.build({
       sessionId,
+      projectId: session.projectId,
       systemPrompt: session.systemPrompt,
       studyMode: request.study_mode,
       canvasMode: request.canvas_mode,
@@ -170,7 +172,7 @@ export class ChatService {
           imagePaths,
           developerInstructions,
           historyForNewThread,
-          workingDirectory: process.cwd(),
+          workingDirectory: this.deps.resolveWorkingDirectory?.(session.projectId) ?? process.cwd(),
           model: request.model ?? session.model ?? undefined,
           sandboxMode:
             request.sandbox_mode ??

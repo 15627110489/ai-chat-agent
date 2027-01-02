@@ -1,8 +1,5 @@
 import type { SessionSummary } from '@app/contracts';
 import {
-  ChevronDown,
-  ChevronRight,
-  FolderGit2,
   MessageSquarePlus,
   PanelLeftClose,
   Search,
@@ -11,6 +8,7 @@ import {
 import { groupCodexSessions, groupSessionsForSidebar } from '../grouping';
 import { useSidebarStore } from '../store';
 import { SidebarModeSwitcher } from './SidebarModeSwitcher';
+import { SidebarProjectsSection, type SidebarProjectItem } from './SidebarProjectsSection';
 import { SidebarSessionRow } from './SidebarSessionRow';
 
 interface DesktopSidebarProps {
@@ -18,7 +16,10 @@ interface DesktopSidebarProps {
   currentSessionId: string | null;
   engineMode: string;
   isStreaming: boolean;
+  projects?: SidebarProjectItem[];
   onNewSession: () => void;
+  onNewProjectSession?: (projectId: string) => void;
+  onOpenProjectsModal?: () => void;
   onSelectSession: (sessionId: string) => void;
   onTogglePin: (session: SessionSummary) => void;
   onRenameSession: (sessionId: string, title: string) => void;
@@ -31,7 +32,10 @@ export function DesktopSidebar({
   currentSessionId,
   engineMode,
   isStreaming,
+  projects = [],
   onNewSession,
+  onNewProjectSession,
+  onOpenProjectsModal,
   onSelectSession,
   onTogglePin,
   onRenameSession,
@@ -137,49 +141,19 @@ export function DesktopSidebar({
               </section>
             ) : null}
 
-            <section>
-              <button
-                type="button"
-                onClick={toggleProjectsExpanded}
-                className="flex h-7 w-full items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-              >
-                {projectsExpanded ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
-                )}
-                <span>Projects</span>
-              </button>
-              {projectsExpanded ? (
-                grouped.projects.length > 0 ? (
-                  <div className="space-y-1">
-                    {grouped.projects.map((bucket) => (
-                      <div key={bucket.projectId} className="space-y-0.5">
-                        <div className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-[var(--text-secondary)]">
-                          <FolderGit2 className="h-3.5 w-3.5 text-[var(--accent-codex)]" />
-                          <span className="truncate">{bucket.projectId}</span>
-                        </div>
-                        {bucket.sessions.map((session) => (
-                          <SidebarSessionRow
-                            key={session.id}
-                            session={session}
-                            active={session.id === currentSessionId}
-                            onSelect={onSelectSession}
-                            onTogglePin={onTogglePin}
-                            onRename={onRenameSession}
-                            onDelete={onDeleteSession}
-                          />
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="px-2.5 py-1 text-xs text-[var(--text-tertiary)]">
-                    暂无项目分组（S07 接入）
-                  </div>
-                )
-              ) : null}
-            </section>
+            <SidebarProjectsSection
+              expanded={projectsExpanded}
+              projects={projects}
+              buckets={grouped.projects}
+              currentSessionId={currentSessionId}
+              onToggleExpanded={toggleProjectsExpanded}
+              onOpenProjectsModal={onOpenProjectsModal}
+              onNewProjectSession={onNewProjectSession}
+              onSelectSession={onSelectSession}
+              onTogglePin={onTogglePin}
+              onRenameSession={onRenameSession}
+              onDeleteSession={onDeleteSession}
+            />
 
             {grouped.recent.map((bucket) => (
               <section key={bucket.key}>

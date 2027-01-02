@@ -17,10 +17,12 @@ import {
   tierToReasoningEffort,
   useComposerStore,
 } from './features/composer';
+import { ProjectsModal, registerProjectsSlots, useProjectsStore } from './features/projects';
 import { DesktopSidebar, useSidebarStore } from './features/sidebar';
 import { ScrollToBottomButton, SlashToolMenu, SlashToolTags, SlashTriggerButton, useSlashComposer } from './features/slash-tools';
 
 registerComposerSlots();
+registerProjectsSlots();
 
 export function App() {
   const {
@@ -44,6 +46,10 @@ export function App() {
   const toggleCanvasOpen = useCanvasStore((s) => s.toggleOpen);
   const reasoningTier = useComposerStore((s) => s.reasoningTier);
   const setReasoningTier = useComposerStore((s) => s.setReasoningTier);
+  const projects = useProjectsStore((s) => s.projects);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+  const setProjectsModalOpen = useProjectsStore((s) => s.setModalOpen);
+  const setActiveProjectId = useProjectsStore((s) => s.setActiveProjectId);
   const slash = useSlashComposer();
 
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
@@ -84,23 +90,25 @@ export function App() {
       setSessionSnapshot(detail.id, detail.messages, detail.active_leaf_id);
       setSandboxMode(detail.sandbox_mode);
       setReasoningTier(effortToDefaultTier(detail.reasoning_effort));
+      setActiveProjectId(detail.project_id);
     },
-    [setReasoningTier, setSessionSnapshot],
+    [setActiveProjectId, setReasoningTier, setSessionSnapshot],
   );
 
   useEffect(() => {
     void (async () => {
       const health = await apiClient.health();
       setEngineMode(health.mode);
+      void loadProjects();
       const list = await refreshSessions();
       if (list[0]) {
         await loadSession(list[0].id);
       }
     })();
-  }, [loadSession, refreshSessions]);
+  }, [loadProjects, loadSession, refreshSessions]);
 
-  const handleNewSession = async () => {
-    const created = await apiClient.createSession();
+  const handleNewSession = async (projectId?: string) => {
+    const created = await apiClient.createSession(projectId ? { project_id: projectId } : undefined);
     await refreshSessions();
     await loadSession(created.id);
   };
@@ -212,7 +220,10 @@ export function App() {
         currentSessionId={currentSessionId}
         engineMode={engineMode}
         isStreaming={streaming.isStreaming}
+        projects={projects}
         onNewSession={() => void handleNewSession()}
+        onNewProjectSession={(projectId) => void handleNewSession(projectId)}
+        onOpenProjectsModal={() => setProjectsModalOpen(true)}
         onSelectSession={(id) => void loadSession(id)}
         onTogglePin={(session) =>
           void apiClient.updateSession(session.id, { is_pinned: !session.is_pinned }).then(() => refreshSessions())
@@ -294,6 +305,7 @@ export function App() {
       <CanvasRightRail />
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <ProjectsModal onNewProjectSession={(projectId) => void handleNewSession(projectId)} />
     </div>
   );
 }
