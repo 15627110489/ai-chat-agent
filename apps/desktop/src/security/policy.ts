@@ -19,6 +19,10 @@ export const DESKTOP_IPC_CHANNELS = {
   setZoomAction: 'desktop:set-zoom-action',
   toggleFullScreen: 'desktop:toggle-fullscreen',
   toggleDevTools: 'desktop:toggle-devtools',
+  browserNavigate: 'desktop:embedded-browser-navigate',
+  browserControl: 'desktop:embedded-browser-control',
+  browserSetBounds: 'desktop:embedded-browser-bounds',
+  browserHide: 'desktop:embedded-browser-hide',
   windowControl: 'desktop:window-control',
 } as const;
 
@@ -39,6 +43,24 @@ export function isAllowedExternalUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl.trim());
     return parsed.protocol === 'https:' || parsed.protocol === 'mailto:';
+  } catch {
+    return false;
+  }
+}
+
+export function isAllowedEmbeddedBrowserUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === 'https:') {
+      return true;
+    }
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
+    ) {
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }

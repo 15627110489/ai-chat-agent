@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DESKTOP_WEB_PREFERENCES,
   generateDesktopToken,
+  isAllowedEmbeddedBrowserUrl,
   isAllowedExternalUrl,
   validateDesktopToken,
 } from './policy.js';
@@ -58,5 +59,15 @@ describe('Desktop security policy & preload audit', () => {
     expect(validateDesktopToken(token, `${token}x`)).toBe(false);
     expect(validateDesktopToken(token, '0'.repeat(64))).toBe(false);
     expect(validateDesktopToken(token, '')).toBe(false);
+  });
+
+  it('restricts embedded browser navigation to https and local dev origins', () => {
+    expect(isAllowedEmbeddedBrowserUrl('https://docs.openai.com')).toBe(true);
+    expect(isAllowedEmbeddedBrowserUrl('http://127.0.0.1:5173/')).toBe(true);
+    expect(isAllowedEmbeddedBrowserUrl('http://localhost:3000')).toBe(true);
+    expect(isAllowedEmbeddedBrowserUrl('http://example.com')).toBe(false);
+    expect(isAllowedEmbeddedBrowserUrl('file:///etc/passwd')).toBe(false);
+    expect(isAllowedEmbeddedBrowserUrl('javascript:alert(1)')).toBe(false);
+    expect(isAllowedEmbeddedBrowserUrl('data:text/html,<h1>x</h1>')).toBe(false);
   });
 });

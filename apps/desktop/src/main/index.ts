@@ -1,13 +1,16 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type {
+  DesktopBounds,
   DesktopCaptureSource,
   DesktopScreenshotResult,
   DesktopWindowAction,
   DesktopZoomAction,
+  EmbeddedBrowserAction,
 } from '@app/contracts';
 import { app, desktopCapturer, dialog, globalShortcut, ipcMain, shell } from 'electron';
 import { DESKTOP_IPC_CHANNELS, isAllowedExternalUrl } from '../security/policy.js';
+import { EmbeddedBrowserManager } from './embeddedBrowser.js';
 import { ServerManager } from './serverManager.js';
 import {
   createMainWindow,
@@ -29,6 +32,7 @@ const serverManager = new ServerManager({
 });
 
 let windows: DesktopWindows | null = null;
+const embeddedBrowser = new EmbeddedBrowserManager();
 
 function toggleQuickChatWindow(): boolean {
   if (!windows) return false;
@@ -137,6 +141,22 @@ function registerIpcHandlers(): void {
     }
     if (winAction === 'close') windows.main.close();
   });
+
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.browserNavigate, (_event, url: unknown) => {
+    if (!windows || typeof url !== 'string') {
+      return { ok: false, url: '', error: 'Window unavailable' };
+    }
+    return embeddedBrowser.navigate(windows.main, url);
+  });
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.browserControl, (_event, action: unknown) => {
+    embeddedBrowser.control(action as EmbeddedBrowserAction);
+  });
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.browserSetBounds, (_event, bounds: unknown) => {
+    if (windows && bounds && typeof bounds === 'object') {
+      embeddedBrowser.setBounds(windows.main, bounds as DesktopBounds);
+    }
+  });
+  ipcMain.handle(DESKTOP_IPC_CHANNELS.browserHide, () => embeddedBrowser.hide());
 }
 
 async function bootstrap(): Promise<void> {
@@ -152,6 +172,7 @@ async function bootstrap(): Promise<void> {
 void app.whenReady().then(() => bootstrap());
 
 app.on('before-quit', () => {
+  embeddedBrowser.dispose();
   globalShortcut.unregisterAll();
   serverManager.stop();
 });

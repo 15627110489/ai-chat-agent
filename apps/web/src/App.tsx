@@ -35,6 +35,7 @@ import {
   useSlashComposer,
   type SlashActionId,
 } from './features/slash-tools';
+import { SplitWorkbenchRail, useWorkbenchStore } from './features/workbench';
 
 registerComposerSlots();
 registerProjectsSlots();
@@ -48,7 +49,9 @@ export function App() {
   const setSidebarCollapsed = useSidebarStore((s) => s.setCollapsed);
   const canvasOpen = useCanvasStore((s) => s.open);
   const openArtifact = useCanvasStore((s) => s.openArtifact);
-  const toggleCanvasOpen = useCanvasStore((s) => s.toggleOpen);
+  const toggleWorkbenchOpen = useWorkbenchStore((s) => s.toggleOpen);
+  const openWorkbenchTab = useWorkbenchStore((s) => s.openTab);
+  const workbenchOpen = useWorkbenchStore((s) => s.open);
   const reasoningTier = useComposerStore((s) => s.reasoningTier);
   const setReasoningTier = useComposerStore((s) => s.setReasoningTier);
   const selectedModel = useComposerStore((s) => s.selectedModel);
@@ -78,7 +81,10 @@ export function App() {
       setReasoningTier(effortToDefaultTier(reasoningEffort));
       setActiveProjectId(projectId);
     },
-    onCanvasPatch: (artifact) => openArtifact(artifact),
+    onCanvasPatch: (artifact) => {
+      openArtifact(artifact);
+      openWorkbenchTab('editor');
+    },
     getTurnOptions: () => ({
       sandboxMode: ws.sandboxMode,
       reasoningEffort: tierToReasoningEffort(reasoningTier),
@@ -108,14 +114,14 @@ export function App() {
 
   useEffect(() => {
     const handleResize = () => {
-      if (canvasOpen && window.innerWidth < 1040) {
+      if ((canvasOpen || workbenchOpen) && window.innerWidth < 1040) {
         setSidebarCollapsed(true);
       }
     };
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [canvasOpen, setSidebarCollapsed]);
+  }, [canvasOpen, workbenchOpen, setSidebarCollapsed]);
 
   const searchProjectFiles = useCallback(async (projectId: string, query: string) => {
     const res = await projectsApi.searchFiles(projectId, query, 20);
@@ -212,7 +218,7 @@ export function App() {
         onOpenDirectoryProject={() => setProjectsModalOpen(true)}
         onOpenSettings={() => setActiveView('settings')}
         onToggleSidebar={toggleSidebar}
-        onToggleWorkbench={toggleCanvasOpen}
+        onToggleWorkbench={toggleWorkbenchOpen}
         onToggleTheme={() => setTheme((prev) => toggleTheme(prev))}
         onNavigateSession={(id) => void ws.loadSession(id)}
       />
@@ -246,7 +252,7 @@ export function App() {
           rightActions={<TempChatToggle />}
           onExpandSidebar={toggleSidebar}
           onNewSession={() => void ws.createSession()}
-          onToggleWorkbench={toggleCanvasOpen}
+          onToggleWorkbench={toggleWorkbenchOpen}
         />
 
         {isEmpty ? (
@@ -281,14 +287,21 @@ export function App() {
               onRegenerate={(userMessageId) =>
                 void ws.runTurn({ parentMessageId: userMessageId, branchMode: true })
               }
-              onOpenCanvas={(artifact) => openArtifact(artifact)}
+              onOpenCanvas={(artifact) => {
+                openArtifact(artifact);
+                openWorkbenchTab('editor');
+              }}
             />
             {composerElement}
           </>
         )}
       </main>
 
-      <CanvasRightRail />
+      <SplitWorkbenchRail
+        projectId={activeProjectId}
+        sandboxMode={ws.sandboxMode}
+        renderEditor={() => <CanvasRightRail />}
+      />
       </div>
       <ProjectsModal onNewProjectSession={(projectId) => void ws.createSession(projectId)} />
     </div>

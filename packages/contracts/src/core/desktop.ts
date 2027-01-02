@@ -29,6 +29,7 @@ export type DesktopScreenshotResult = z.infer<typeof DesktopScreenshotResultSche
 
 export type DesktopWindowAction = 'minimize' | 'maximize' | 'close';
 export type DesktopZoomAction = 'in' | 'out' | 'reset';
+export type EmbeddedBrowserAction = 'back' | 'forward' | 'reload';
 
 export interface DesktopApi {
   getServerConfig(): Promise<DesktopServerConfig>;
@@ -41,6 +42,10 @@ export interface DesktopApi {
   setZoomAction(action: DesktopZoomAction): Promise<number>;
   toggleFullScreen(): Promise<boolean>;
   toggleDevTools(): Promise<void>;
+  embeddedBrowserNavigate(url: string): Promise<{ ok: boolean; url: string; error?: string }>;
+  embeddedBrowserControl(action: EmbeddedBrowserAction): Promise<void>;
+  embeddedBrowserSetBounds(bounds: DesktopBounds): Promise<void>;
+  embeddedBrowserHide(): Promise<void>;
   getPlatform(): string;
   windowControl(action: DesktopWindowAction): Promise<void>;
 }
